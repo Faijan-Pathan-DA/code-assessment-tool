@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { computeScoreGrade } from "../../utils/reportExport";
 import type { AnimationLevel } from "../../utils/settingsStorage";
+import { InfoTooltip } from "../common/InfoTooltip";
 
 interface ScoreGaugeProps {
   score: number | null;
@@ -21,6 +22,56 @@ function getScoreTextClass(score: number): string {
   if (score >= 55) return "text-sev-medium";
   if (score >= 35) return "text-sev-high";
   return "text-sev-critical";
+}
+
+function ExpandableSummary({ text }: { text: string }) {
+  const [expanded, setExpanded] = useState(false);
+  const [canExpand, setCanExpand] = useState(false);
+  const textRef = useRef<HTMLParagraphElement | null>(null);
+
+  useEffect(() => {
+    const el = textRef.current;
+    if (!el) return;
+
+    const measure = () => {
+      if (!expanded && textRef.current) {
+        setCanExpand(textRef.current.scrollHeight > textRef.current.clientHeight + 2);
+      }
+    };
+
+    const observer = new ResizeObserver(() => {
+      measure();
+    });
+    observer.observe(el);
+    const rafId = requestAnimationFrame(measure);
+    return () => {
+      cancelAnimationFrame(rafId);
+      observer.disconnect();
+    };
+  }, [text, expanded]);
+
+  return (
+    <div className="mt-2">
+      <p
+        ref={textRef}
+        className={`text-[14px] leading-[1.6] text-text-primary ${
+          expanded ? "" : "line-clamp-3"
+        }`}
+      >
+        {text}
+      </p>
+      {canExpand && (
+        <button
+          type="button"
+          onClick={() => setExpanded((prev) => !prev)}
+          aria-expanded={expanded}
+          className="mt-1.5 cursor-pointer font-mono text-[11px] font-medium text-accent underline underline-offset-4 hover:text-accent-hover focus:outline-none focus:ring-1 focus:ring-accent"
+        >
+          {expanded ? "Show less" : "Read more"}
+        </button>
+      )}
+    </div>
+  );
 }
 
 export function ScoreGauge({ score, summary, motionMode }: ScoreGaugeProps) {
@@ -116,12 +167,22 @@ export function ScoreGauge({ score, summary, motionMode }: ScoreGaugeProps) {
 
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-2">
-            <h2
-              id="quality-heading"
-              className="font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-text-secondary"
-            >
-              // QUALITY INDEX
-            </h2>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <h2
+                id="quality-heading"
+                className="font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-text-primary"
+              >
+                // OVERALL SCORE
+              </h2>
+              <span className="font-mono text-[9px] text-text-muted">
+                Quality Index
+              </span>
+              <InfoTooltip
+                label="Explain Overall Score"
+                text="Overall 0-100 health estimate based on bugs, safety risks, clarity, and structure. Grade S (95+) is cleanest; lower grades show what to fix."
+                align="right"
+              />
+            </div>
 
             <motion.span
               key={hasScore ? `grade-${targetScore}-${grade}` : "grade-none"}
@@ -143,9 +204,13 @@ export function ScoreGauge({ score, summary, motionMode }: ScoreGaugeProps) {
             </motion.span>
           </div>
 
-          <p className="mt-1.5 text-xs leading-relaxed text-text-secondary">
-            {summary ?? "Run an analysis to evaluate quality, bugs, and security posture."}
-          </p>
+          <ExpandableSummary
+            key={summary ?? "summary-empty"}
+            text={
+              summary ??
+              "Run an analysis to get a plain-English summary, bug checks, and safety score."
+            }
+          />
         </div>
       </div>
     </section>

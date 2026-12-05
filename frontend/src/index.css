@@ -276,6 +276,17 @@
   margin-left: 3px;
 }
 
+@media (min-width: 1024px) {
+  .codelens-workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(420px, 36vw, 640px);
+    width: 100%;
+    min-width: 0;
+    min-height: 0;
+    height: 100%;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .panel-spotlight::before {
     display: none;

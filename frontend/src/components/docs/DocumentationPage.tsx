@@ -47,35 +47,35 @@ const ISSUE_TYPES = [
 
 const SEVERITY_LEVELS = [
   {
-    label: "Critical",
+    label: "FIX NOW (Critical)",
     badgeClass: "border-sev-critical/50 bg-sev-critical/15 text-sev-critical",
     highlight: "Red-orange error line & gutter marker",
     description:
       "Severe flaws such as exploitable security vulnerabilities or defects likely to cause immediate failure.",
   },
   {
-    label: "High",
+    label: "IMPORTANT (High)",
     badgeClass: "border-sev-high/50 bg-sev-high/15 text-sev-high",
     highlight: "Red-orange error line & gutter marker",
     description:
       "Significant bugs, syntax errors, or high-risk weaknesses that should be resolved before shipping.",
   },
   {
-    label: "Medium",
+    label: "SHOULD FIX (Medium)",
     badgeClass: "border-sev-medium/50 bg-sev-medium/15 text-sev-medium",
     highlight: "Amber warning line & gutter marker",
     description:
       "Moderate reliability, edge-case, or defensive-coding concerns that warrant attention.",
   },
   {
-    label: "Low",
+    label: "NICE TO FIX (Low)",
     badgeClass: "border-sev-low/45 bg-accent-soft text-sev-low",
     highlight: "Muted neutral line & gutter marker",
     description:
       "Minor maintainability, clarity, or stylistic improvements with limited runtime impact.",
   },
   {
-    label: "Info",
+    label: "TIP (Info)",
     badgeClass: "border-border-strong bg-bg-elevated text-text-secondary",
     highlight: "Muted neutral line & gutter marker",
     description:
@@ -286,18 +286,18 @@ export function DocumentationPage({ onBackToAnalyzer }: DocumentationPageProps) 
             <div className="mt-3 grid grid-cols-1 gap-2.5 md:grid-cols-2">
               <div className="border border-border-subtle bg-bg-base p-3">
                 <div className="font-mono text-xs font-semibold text-text-primary">
-                  Overall Quality Score &amp; Summary
+                  Overall Score &amp; Summary
                 </div>
                 <p className="mt-1 text-xs leading-relaxed text-text-secondary">
-                  An AI-estimated index from <span className="font-mono text-text-primary">0</span> to <span className="font-mono text-text-primary">100</span> with a letter grade (<span className="font-mono text-text-primary">S–F</span>), paired with category bars and a concise summary when available.
+                  An AI-estimated index from <span className="font-mono text-text-primary">0</span> to <span className="font-mono text-text-primary">100</span> with a letter grade (<span className="font-mono text-text-primary">S–F</span>), paired with Score by Area bars and a plain-English summary.
                 </p>
               </div>
               <div className="border border-border-subtle bg-bg-base p-3">
                 <div className="font-mono text-xs font-semibold text-text-primary">
-                  Issue Summary &amp; Complexity
+                  Problem Count &amp; Speed / Memory
                 </div>
                 <p className="mt-1 text-xs leading-relaxed text-text-secondary">
-                  Counters aggregate Critical, Bugs, Security, and Suggestion totals. Time and Space complexity display when returned by the analysis, or <span className="font-mono text-text-primary">Not evaluated</span> otherwise.
+                  Counters aggregate Urgent (Critical), Bugs, Safety (Security), and Tips (Suggestions). Speed (Time) and Memory (Space) complexity display when evaluated, or <span className="font-mono text-text-primary">Not evaluated</span> otherwise.
                 </p>
               </div>
               <div className="border border-border-subtle bg-bg-base p-3">

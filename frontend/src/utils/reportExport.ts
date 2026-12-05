@@ -33,6 +33,9 @@ export function buildMarkdownReport(params: {
   const modeLabel = analysis.analysis_mode
     ? analysis.analysis_mode.replace("_", " ").toUpperCase()
     : "DEEP AUDIT";
+  const explainLabel = analysis.explain_level
+    ? analysis.explain_level.toUpperCase()
+    : "STANDARD";
 
   const lines: string[] = [
     "# CodeLens // Forensic Assessment Report",
@@ -41,43 +44,59 @@ export function buildMarkdownReport(params: {
     `- **File:** \`${fileName}\``,
     `- **Language:** ${langLabel}`,
     `- **Mode:** ${modeLabel}`,
-    `- **Quality Score:** ${analysis.quality_score}/100 (Grade ${grade})`,
+    `- **Explanation Level:** ${explainLabel}`,
+    `- **Overall Score:** ${analysis.quality_score}/100 (Grade ${grade})`,
     "",
     "## Summary",
     "",
     analysis.summary,
     "",
-    "## Issue Summary",
+  ];
+
+  if (analysis.fix_first) {
+    lines.push("## Fix This First", "", analysis.fix_first, "");
+  }
+
+  if (analysis.good_things && analysis.good_things.length > 0) {
+    lines.push("## What You Did Well", "");
+    for (const item of analysis.good_things) {
+      lines.push(`- ${item}`);
+    }
+    lines.push("");
+  }
+
+  lines.push(
+    "## Problem Count",
     "",
     `| Category | Count |`,
     `| --- | ---: |`,
-    `| Critical | ${analysis.issue_summary.critical} |`,
+    `| Urgent (Critical) | ${analysis.issue_summary.critical} |`,
     `| Bugs | ${analysis.issue_summary.bugs} |`,
-    `| Security | ${analysis.issue_summary.security} |`,
-    `| Suggestions | ${analysis.issue_summary.suggestions} |`,
+    `| Safety (Security) | ${analysis.issue_summary.security} |`,
+    `| Tips (Suggestions) | ${analysis.issue_summary.suggestions} |`,
     "",
-  ];
+  );
 
   if (analysis.category_scores) {
     const cs = analysis.category_scores;
     lines.push(
-      "## Category Scores",
+      "## Score by Area",
       "",
-      `- **Correctness:** ${cs.correctness}/100`,
-      `- **Security:** ${cs.security}/100`,
-      `- **Performance:** ${cs.performance}/100`,
-      `- **Readability:** ${cs.readability}/100`,
-      `- **Maintainability:** ${cs.maintainability}/100`,
+      `- **Does it work? (Correctness):** ${cs.correctness}/100`,
+      `- **Is it safe? (Security):** ${cs.security}/100`,
+      `- **Is it fast? (Performance):** ${cs.performance}/100`,
+      `- **Easy to read? (Readability):** ${cs.readability}/100`,
+      `- **Easy to change later? (Maintainability):** ${cs.maintainability}/100`,
       "",
     );
   }
 
   if (analysis.time_complexity || analysis.space_complexity) {
     lines.push(
-      "## Complexity",
+      "## Speed & Memory",
       "",
-      `- **Time Complexity:** ${analysis.time_complexity ?? "Not evaluated"}`,
-      `- **Space Complexity:** ${analysis.space_complexity ?? "Not evaluated"}`,
+      `- **Speed (Time Complexity):** ${analysis.time_complexity ?? "Not evaluated"}`,
+      `- **Memory (Space Complexity):** ${analysis.space_complexity ?? "Not evaluated"}`,
       "",
     );
   }
@@ -87,17 +106,36 @@ export function buildMarkdownReport(params: {
     lines.push("No issues were flagged in this snippet.", "");
   } else {
     analysis.issues.forEach((issue, index) => {
+      const displayTitle =
+        analysis.explain_level === "beginner" && issue.plain_title
+          ? issue.plain_title
+          : issue.title;
       lines.push(
-        `### ${index + 1}. [${issue.severity.toUpperCase()}] ${issue.title}`,
+        `### ${index + 1}. [${issue.severity.toUpperCase()}] ${displayTitle}`,
         "",
         `- **Type:** \`${issue.type}\``,
         `- **Location:** ${formatLineRef(issue.line_start, issue.line_end)}`,
         "",
-        `**Explanation:** ${issue.explanation}`,
-        "",
-        `**Suggested Improvement:** ${issue.suggestion}`,
-        "",
       );
+      if (issue.what_happened || issue.why_it_matters || issue.how_to_fix) {
+        lines.push(
+          `**WHAT:** ${issue.what_happened ?? issue.explanation}`,
+          "",
+          ...(issue.why_it_matters ? [`**WHY:** ${issue.why_it_matters}`, ""] : []),
+          `**HOW:** ${issue.how_to_fix ?? issue.suggestion}`,
+          "",
+        );
+        if (issue.beginner_tip) {
+          lines.push(`**TIP:** ${issue.beginner_tip}`, "");
+        }
+      } else {
+        lines.push(
+          `**Explanation:** ${issue.explanation}`,
+          "",
+          `**Suggested Improvement:** ${issue.suggestion}`,
+          "",
+        );
+      }
       if (issue.corrected_code) {
         lines.push("```" + language, issue.corrected_code, "```", "");
       }

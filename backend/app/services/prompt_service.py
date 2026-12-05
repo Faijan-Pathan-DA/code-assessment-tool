@@ -22,6 +22,9 @@ ADDITIONAL STRUCTURED FIELDS:
 - `time_complexity` & `space_complexity`: Provide concise Big-O estimates (e.g. "O(n)", "O(1)") when determinable from the snippet, or null if uncertain.
 - `improved_code`: Provide the complete improved version of the submitted source code preserving intended behavior while fixing identified defects (without line-number prefixes). If the code already needs no changes, set `improved_code` to null.
 - `suggested_tests`: Provide 1-3 concise, runnable unit test cases in the target language verifying normal behavior and edge cases fixed by your findings, or null if not applicable.
+- `fix_first`: A single plain-English sentence naming the #1 most important thing to fix first when issues exist, or null when no fixes are needed.
+- `good_things`: 1-3 genuine strengths actually observed in the submitted code (e.g. clear variable names, good use of functions), or null if none apply. NEVER fabricate compliments.
+- Per-issue structured learning fields (especially when EXPLANATION LEVEL is BEGINNER): `plain_title`, `what_happened` (WHAT went wrong), `why_it_matters` (WHY it is a problem in real life), `how_to_fix` (HOW to fix it), and optional `beginner_tip`. Always also populate `title`, `explanation`, and `suggestion`.
 
 LINE NUMBER RULES:
 - The submitted code is shown with 1-indexed line prefixes formatted as `NNNN | <code>` strictly so you can read exact line numbers.
@@ -84,11 +87,41 @@ MODE_GUIDANCE: dict[str, str] = {
     ),
 }
 
+EXPLAIN_LEVEL_GUIDANCE: dict[str, str] = {
+    "beginner": (
+        "EXPLANATION LEVEL: BEGINNER — Write for a first-year coding student in clear, everyday English.\n"
+        "- SUMMARY (`summary`): Maximum 3 short sentences. Start with a plain-language verdict (e.g. "
+        "whether the code runs cleanly and how serious any problems are). Use everyday words, avoid "
+        "unexplained technical jargon, and explain any unavoidable technical term inline in brackets or "
+        "parentheses the FIRST time it appears — for example: 'XSS (a hacker running their own script on "
+        "your page)', 'SQL injection (someone entering database commands into your input box)', or "
+        "'prototype pollution (changing shared JavaScript object settings in an unsafe way)'.\n"
+        "- TECHNICAL TERMS: In `summary`, `fix_first`, `plain_title`, `what_happened`, `why_it_matters`, "
+        "`how_to_fix`, and `beginner_tip`, NEVER drop unexplained jargon; briefly clarify technical words "
+        "in everyday terms the first time they appear.\n"
+        "- FIX FIRST (`fix_first`): One short sentence in plain language stating the single most important "
+        "action to take first (or null if no issues need fixing).\n"
+        "- GOOD THINGS (`good_things`): Maximum 2 short plain-English sentences/points mentioning only "
+        "genuine strengths observed in the code, or null if none apply. NEVER invent compliments.\n"
+        "- PER ISSUE: Populate `plain_title` (short plain-English title), `what_happened` (WHAT the code "
+        "currently does wrong), `why_it_matters` (WHY that harms users or the program in real life), "
+        "`how_to_fix` (HOW to fix it step by step), and `beginner_tip` (short learning habit, or null). "
+        "Always also populate `title`, `explanation`, and `suggestion` cleanly."
+    ),
+    "standard": (
+        "EXPLANATION LEVEL: STANDARD — Write concise, direct senior-engineer review notes using accurate "
+        "technical terminology in `title`, `explanation`, and `suggestion`. Set `plain_title`, "
+        "`what_happened`, `why_it_matters`, `how_to_fix`, `beginner_tip`, and `good_things` to null unless "
+        "specifically warranted; you may populate `fix_first` concisely if multiple issues exist."
+    ),
+}
+
 
 def build_analysis_prompt(
     code: str,
     language: str,
     analysis_mode: str | None = None,
+    explain_level: str | None = None,
 ) -> tuple[str, int]:
     """Format source code with 1-indexed line prefixes for accurate line citations.
 
@@ -107,10 +140,15 @@ def build_analysis_prompt(
     )
     active_mode = analysis_mode or "deep_audit"
     mode_notes = MODE_GUIDANCE.get(active_mode, MODE_GUIDANCE["deep_audit"])
+    active_explain_level = explain_level or "beginner"
+    explain_notes = EXPLAIN_LEVEL_GUIDANCE.get(
+        active_explain_level, EXPLAIN_LEVEL_GUIDANCE["beginner"]
+    )
 
     prompt = (
         f"Target language: {language}\n"
         f"{mode_notes}\n"
+        f"{explain_notes}\n"
         f"Total lines: {len(lines)}\n"
         f"Language review focus: {language_notes}\n\n"
         "Inspect the untrusted source code inside <submitted_code> below. "

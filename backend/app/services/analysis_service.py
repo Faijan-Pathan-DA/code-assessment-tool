@@ -90,6 +90,11 @@ def _sanitize_issues(
                 explanation=item.explanation.strip(),
                 suggestion=item.suggestion.strip(),
                 corrected_code=corrected,
+                plain_title=_sanitize_optional_text(item.plain_title),
+                what_happened=_sanitize_optional_text(item.what_happened),
+                why_it_matters=_sanitize_optional_text(item.why_it_matters),
+                how_to_fix=_sanitize_optional_text(item.how_to_fix),
+                beginner_tip=_sanitize_optional_text(item.beginner_tip),
             )
         )
 
@@ -131,6 +136,27 @@ def _sanitize_optional_text(value: str | None) -> str | None:
     return cleaned if cleaned else None
 
 
+def _sanitize_string_list(values: list[str] | None, max_items: int = 5) -> list[str] | None:
+    if not values:
+        return None
+    cleaned: list[str] = []
+    seen: set[str] = set()
+    for item in values:
+        if not isinstance(item, str):
+            continue
+        text = item.strip()
+        if not text:
+            continue
+        key = text.lower()
+        if key in seen:
+            continue
+        seen.add(key)
+        cleaned.append(text)
+        if len(cleaned) >= max_items:
+            break
+    return cleaned or None
+
+
 def _sanitize_improved_code(value: str | None) -> str | None:
     if not isinstance(value, str) or not value.strip():
         return None
@@ -165,17 +191,20 @@ def analyze_code(
     """
     active_settings = settings or get_settings()
     active_mode = payload.analysis_mode or "deep_audit"
+    active_explain_level = payload.explain_level or "beginner"
     code_bytes = len(payload.code.encode("utf-8"))
     prompt, total_lines = build_analysis_prompt(
         payload.code,
         payload.language,
         analysis_mode=active_mode,
+        explain_level=active_explain_level,
     )
 
     logger.info(
-        "Starting code analysis | language=%s | mode=%s | bytes=%d | lines=%d",
+        "Starting code analysis | language=%s | mode=%s | explain=%s | bytes=%d | lines=%d",
         payload.language,
         active_mode,
+        active_explain_level,
         code_bytes,
         total_lines,
     )
@@ -186,9 +215,10 @@ def analyze_code(
     clamped_score = max(0, min(100, draft.quality_score))
 
     logger.info(
-        "Completed code analysis | language=%s | mode=%s | score=%d | issues=%d",
+        "Completed code analysis | language=%s | mode=%s | explain=%s | score=%d | issues=%d",
         payload.language,
         active_mode,
+        active_explain_level,
         clamped_score,
         len(issues),
     )
@@ -197,6 +227,7 @@ def analyze_code(
         status="completed",
         language=payload.language,
         analysis_mode=active_mode,
+        explain_level=active_explain_level,
         quality_score=clamped_score,
         summary=draft.summary.strip(),
         issue_summary=summary_counts,
@@ -206,4 +237,6 @@ def analyze_code(
         space_complexity=_sanitize_optional_text(draft.space_complexity),
         improved_code=_sanitize_improved_code(draft.improved_code),
         suggested_tests=_sanitize_suggested_tests(draft.suggested_tests),
+        fix_first=_sanitize_optional_text(draft.fix_first),
+        good_things=_sanitize_string_list(draft.good_things),
     )

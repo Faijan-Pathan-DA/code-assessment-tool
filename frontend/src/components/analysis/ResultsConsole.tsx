@@ -2,12 +2,18 @@ import { useState } from "react";
 import { motion } from "framer-motion";
 import {
   AlertCircle,
+  CheckCircle2,
   Download,
+  Flame,
   Loader2,
   RotateCcw,
   ShieldCheck,
 } from "lucide-react";
-import type { AnalysisIssue, AnalysisResponseData } from "../../types/analysis";
+import type {
+  AnalysisIssue,
+  AnalysisResponseData,
+  ExplainLevel,
+} from "../../types/analysis";
 import { updatePanelSpotlight } from "../../utils/motion";
 import type { AnimationLevel } from "../../utils/settingsStorage";
 import { CategoryBars } from "./CategoryBars";
@@ -32,6 +38,7 @@ interface ResultsConsoleProps {
   analysisResult: AnalysisResponseData | null;
   selectedIssueId: string | null;
   highlightsStale: boolean;
+  explainLevel: ExplainLevel;
   motionMode: AnimationLevel;
   onSelectIssue: (issue: AnalysisIssue) => void;
   onRetryAnalyze: () => void;
@@ -57,6 +64,7 @@ export function ResultsConsole({
   analysisResult,
   selectedIssueId,
   highlightsStale,
+  explainLevel,
   motionMode,
   onSelectIssue,
   onRetryAnalyze,
@@ -70,12 +78,12 @@ export function ResultsConsole({
     <aside
       aria-label="Analysis results console"
       onMouseMove={updatePanelSpotlight}
-      className="corner-brackets panel-spotlight flex h-full min-h-0 w-full flex-1 flex-col overflow-hidden border border-border-subtle bg-bg-surface lg:flex-none lg:w-[410px] xl:w-[440px]"
+      className="corner-brackets panel-spotlight flex h-full min-h-0 min-w-0 w-full flex-1 flex-col overflow-hidden border border-border-subtle bg-bg-surface"
     >
       {/* Sticky Console Header */}
       <div className="sticky top-0 z-20 flex shrink-0 items-center justify-between border-b border-border-subtle bg-bg-elevated/95 px-3 py-2">
         <span className="font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-text-secondary">
-          // 02 TELEMETRY &amp; FINDINGS
+          // 02 RESULTS
         </span>
 
         {analysisResult && !isAnalyzing && (
@@ -124,6 +132,46 @@ export function ResultsConsole({
           summary={analysisResult ? analysisResult.summary : null}
           motionMode={motionMode}
         />
+
+        {analysisResult?.fix_first && (
+          <section
+            aria-labelledby="fix-first-heading"
+            className="border border-signal/45 bg-signal-soft p-3"
+          >
+            <div className="flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-signal">
+              <Flame className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <h2 id="fix-first-heading">// FIX THIS FIRST</h2>
+            </div>
+            <p className="mt-1.5 text-xs leading-relaxed text-text-primary">
+              {analysisResult.fix_first}
+            </p>
+          </section>
+        )}
+
+        {analysisResult?.good_things && analysisResult.good_things.length > 0 && (
+          <section
+            aria-labelledby="good-things-heading"
+            className="border border-accent-tone bg-accent-soft p-3"
+          >
+            <div className="flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-accent">
+              <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <h2 id="good-things-heading">// WHAT YOU DID WELL</h2>
+            </div>
+            <ul className="mt-1.5 space-y-1">
+              {analysisResult.good_things.map((item, idx) => (
+                <li
+                  key={`${idx}-${item.slice(0, 24)}`}
+                  className="flex items-start gap-1.5 text-xs leading-relaxed text-text-primary"
+                >
+                  <span className="font-mono text-accent" aria-hidden="true">
+                    +
+                  </span>
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-1">
           <CategoryBars
@@ -246,6 +294,7 @@ export function ResultsConsole({
                         issue={issue}
                         index={idx}
                         isSelected={selectedIssueId === issue.id}
+                        explainLevel={explainLevel}
                         motionMode={motionMode}
                         onSelect={onSelectIssue}
                       />

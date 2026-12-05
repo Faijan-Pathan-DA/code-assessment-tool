@@ -3,6 +3,7 @@ import type {
   AnalysisMode,
   AnalysisResponseData,
   CategoryScores,
+  ExplainLevel,
   IssueSeverity,
   IssueSummaryCounts,
   IssueType,
@@ -48,6 +49,11 @@ const VALID_MODES: readonly AnalysisMode[] = [
   "refactor",
 ];
 
+const VALID_EXPLAIN_LEVELS: readonly ExplainLevel[] = [
+  "beginner",
+  "standard",
+];
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -78,6 +84,34 @@ function isValidMode(value: unknown): value is AnalysisMode {
     typeof value === "string" &&
     (VALID_MODES as readonly string[]).includes(value)
   );
+}
+
+function isValidExplainLevel(value: unknown): value is ExplainLevel {
+  return (
+    typeof value === "string" &&
+    (VALID_EXPLAIN_LEVELS as readonly string[]).includes(value)
+  );
+}
+
+function sanitizeOptionalString(value: unknown): string | null {
+  if (typeof value !== "string") {
+    return null;
+  }
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+function sanitizeStringList(value: unknown): string[] | null {
+  if (!Array.isArray(value)) {
+    return null;
+  }
+  const items: string[] = [];
+  for (const item of value) {
+    if (typeof item === "string" && item.trim()) {
+      items.push(item.trim());
+    }
+  }
+  return items.length > 0 ? items : null;
 }
 
 function sanitizeLineNumber(value: unknown): number | null {
@@ -118,7 +152,7 @@ function sanitizeIssue(raw: unknown): AnalysisIssue | null {
       ? raw.corrected_code
       : null;
 
-  return {
+  const issue: AnalysisIssue = {
     id: raw.id,
     type: raw.type,
     severity: raw.severity,
@@ -129,6 +163,19 @@ function sanitizeIssue(raw: unknown): AnalysisIssue | null {
     suggestion: raw.suggestion,
     corrected_code: correctedCode,
   };
+
+  const plainTitle = sanitizeOptionalString(raw.plain_title);
+  if (plainTitle) issue.plain_title = plainTitle;
+  const whatHappened = sanitizeOptionalString(raw.what_happened);
+  if (whatHappened) issue.what_happened = whatHappened;
+  const whyItMatters = sanitizeOptionalString(raw.why_it_matters);
+  if (whyItMatters) issue.why_it_matters = whyItMatters;
+  const howToFix = sanitizeOptionalString(raw.how_to_fix);
+  if (howToFix) issue.how_to_fix = howToFix;
+  const beginnerTip = sanitizeOptionalString(raw.beginner_tip);
+  if (beginnerTip) issue.beginner_tip = beginnerTip;
+
+  return issue;
 }
 
 function sanitizeIssueSummary(
@@ -259,6 +306,17 @@ function sanitizeAnalysisResponse(raw: unknown): AnalysisResponseData | null {
 
   if (isValidMode(raw.analysis_mode)) {
     result.analysis_mode = raw.analysis_mode;
+  }
+  if (isValidExplainLevel(raw.explain_level)) {
+    result.explain_level = raw.explain_level;
+  }
+  const fixFirst = sanitizeOptionalString(raw.fix_first);
+  if (fixFirst) {
+    result.fix_first = fixFirst;
+  }
+  const goodThings = sanitizeStringList(raw.good_things);
+  if (goodThings) {
+    result.good_things = goodThings;
   }
   const categoryScores = sanitizeCategoryScores(raw.category_scores);
   if (categoryScores) {

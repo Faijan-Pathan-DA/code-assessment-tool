@@ -8,6 +8,7 @@ import {
   ACCENT_INTENSITIES,
   ANIMATION_LEVELS,
   EDITOR_FONT_SIZES,
+  EXPLAIN_LEVELS,
   type AccentIntensity,
   type AnimationLevel,
   type AppSettings,
@@ -266,6 +267,42 @@ export function SettingsPage({
                   className="pointer-events-none absolute right-2 h-3.5 w-3.5 text-text-secondary"
                   aria-hidden="true"
                 />
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 py-3.5">
+              <div>
+                <span className="block text-xs font-medium text-text-primary">
+                  Explanation Level
+                </span>
+                <p className="mt-0.5 text-xs text-text-secondary">
+                  BEGINNER gives plain-English WHAT / WHY / HOW steps; STANDARD keeps concise technical notes.
+                </p>
+              </div>
+
+              <div
+                role="group"
+                aria-label="Explanation level preference"
+                className="flex border border-border-subtle bg-bg-base p-0.5"
+              >
+                {EXPLAIN_LEVELS.map((option) => {
+                  const active = settings.explainLevel === option;
+                  return (
+                    <button
+                      key={option}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => onUpdateSettings({ explainLevel: option })}
+                      className={`cursor-pointer rounded-[1px] px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider transition-colors ${
+                        active
+                          ? "bg-accent text-accent-ink font-bold"
+                          : "text-text-secondary hover:text-text-primary"
+                      }`}
+                    >
+                      {option}
+                    </button>
+                  );
+                })}
               </div>
             </div>
 

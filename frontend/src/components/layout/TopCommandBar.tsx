@@ -1,13 +1,21 @@
 import { Command, Menu } from "lucide-react";
 import type { HealthStatus } from "../../services/api";
-import { ANALYSIS_MODES, type AnalysisMode } from "../../types/analysis";
+import {
+  ANALYSIS_MODES,
+  EXPLAIN_LEVELS_META,
+  type AnalysisMode,
+  type ExplainLevel,
+} from "../../types/analysis";
 import type { NavSectionId } from "../../types/editor";
+import { InfoTooltip } from "../common/InfoTooltip";
 
 interface TopCommandBarProps {
   activeNav: NavSectionId;
   languageLabel: string;
   analysisMode: AnalysisMode;
   onModeChange: (mode: AnalysisMode) => void;
+  explainLevel: ExplainLevel;
+  onExplainLevelChange: (level: ExplainLevel) => void;
   onOpenCommandPalette: () => void;
   onOpenMobileMenu: () => void;
   healthStatus: HealthStatus;
@@ -29,6 +37,8 @@ export function TopCommandBar({
   languageLabel,
   analysisMode,
   onModeChange,
+  explainLevel,
+  onExplainLevelChange,
   onOpenCommandPalette,
   onOpenMobileMenu,
   healthStatus,
@@ -138,6 +148,44 @@ export function TopCommandBar({
                 </button>
               );
             })}
+          </div>
+        )}
+
+        {/* Explanation Level: BEGINNER / STANDARD */}
+        {activeNav === "new-analysis" && (
+          <div className="flex items-center gap-1">
+            <div
+              role="group"
+              aria-label="Explanation level"
+              className="flex items-center border border-border-subtle bg-bg-base p-0.5"
+            >
+              {EXPLAIN_LEVELS_META.map((opt) => {
+                const isSelected = explainLevel === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => onExplainLevelChange(opt.id)}
+                    title={opt.description}
+                    aria-pressed={isSelected}
+                    className={`cursor-pointer rounded-[1px] px-1.5 py-1 font-mono text-[9px] tracking-[0.1em] transition-colors sm:px-2 sm:text-[10px] ${
+                      isSelected
+                        ? "bg-accent text-accent-ink font-bold"
+                        : "text-text-secondary hover:bg-bg-elevated hover:text-text-primary"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+            <span className="hidden sm:inline-flex">
+              <InfoTooltip
+                label="Explain BEGINNER vs STANDARD mode"
+                text="BEGINNER gives plain-English WHAT / WHY / HOW explanations and learning tips. STANDARD shows concise technical review notes."
+                align="right"
+              />
+            </span>
           </div>
         )}
 

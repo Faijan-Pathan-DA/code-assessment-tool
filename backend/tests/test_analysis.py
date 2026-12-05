@@ -544,3 +544,128 @@ def test_analysis_modes_and_optional_enriched_fields() -> None:
     assert len(body["suggested_tests"]) == 1
     assert "MODE: SECURITY" in captured["last_kwargs"]["contents"]
     assert invalid_mode.status_code == 422
+
+
+def test_explain_level_default_beginner_and_sanitization() -> None:
+    draft = GeminiAnalysisDraft(
+        quality_score=55,
+        summary="Found one security bug in database query.",
+        fix_first="  Replace string formatting in SQL query with parameters first.  ",
+        good_things=[
+            "  Uses a clear function name `get_user`. ",
+            "   ",
+            "Uses a clear function name `get_user`.",
+            "Separates query logic into a helper.",
+        ],
+        issues=[
+            GeminiIssueDraft(
+                type="security",
+                severity="critical",
+                title="SQL Injection via f-string",
+                line_start=2,
+                line_end=2,
+                explanation="Interpolates user input directly into SQL.",
+                suggestion="Use parameterized queries.",
+                plain_title="  Unsafe text inside database command  ",
+                what_happened="  User input is glued directly into the SQL command text. ",
+                why_it_matters="  Someone could type special characters to read or delete data. ",
+                how_to_fix="  Pass user_id as a `?` parameter to cursor.execute(). ",
+                beginner_tip="   ",
+            )
+        ],
+    )
+    fake_resp = SimpleNamespace(parsed=draft, text=draft.model_dump_json())
+    captured: dict = {}
+
+    with (
+        patch("app.services.analysis_service.get_settings", return_value=_test_settings()),
+        patch(
+            "app.services.gemini_service.genai.Client",
+            _mock_client_with_response(fake_resp, captured),
+        ),
+        TestClient(app) as client,
+    ):
+        res_default = client.post(
+            "/api/v1/analyze",
+            json={
+                "code": "def get_user(uid):\n    return f'SELECT * FROM users WHERE id={uid}'",
+                "language": "python",
+            },
+        )
+        res_standard = client.post(
+            "/api/v1/analyze",
+            json={
+                "code": "def get_user(uid):\n    return f'SELECT * FROM users WHERE id={uid}'",
+                "language": "python",
+                "explain_level": "standard",
+            },
+        )
+        res_invalid = client.post(
+            "/api/v1/analyze",
+            json={
+                "code": "x = 1",
+                "language": "python",
+                "explain_level": "expert",
+            },
+        )
+
+    assert res_default.status_code == 200
+    default_body = res_default.json()
+    assert default_body["explain_level"] == "beginner"
+    assert default_body["fix_first"] == "Replace string formatting in SQL query with parameters first."
+    assert default_body["good_things"] == [
+        "Uses a clear function name `get_user`.",
+        "Separates query logic into a helper.",
+    ]
+    issue = default_body["issues"][0]
+    assert issue["plain_title"] == "Unsafe text inside database command"
+    assert issue["what_happened"] == "User input is glued directly into the SQL command text."
+    assert issue["why_it_matters"] == "Someone could type special characters to read or delete data."
+    assert issue["how_to_fix"] == "Pass user_id as a `?` parameter to cursor.execute()."
+    assert issue["beginner_tip"] is None
+
+    assert res_standard.status_code == 200
+    assert res_standard.json()["explain_level"] == "standard"
+    assert "EXPLANATION LEVEL: STANDARD" in captured["last_kwargs"]["contents"]
+    assert res_invalid.status_code == 422
+
+
+def test_optional_beginner_fields_omitted_backward_compatible() -> None:
+    draft = GeminiAnalysisDraft(
+        quality_score=88,
+        summary="Clean helper function.",
+        issues=[
+            GeminiIssueDraft(
+                type="suggestion",
+                severity="low",
+                title="Add type hint",
+                line_start=1,
+                line_end=1,
+                explanation="Missing return type annotation.",
+                suggestion="Add -> int return type.",
+            )
+        ],
+    )
+    fake_resp = SimpleNamespace(parsed=draft, text=draft.model_dump_json())
+
+    with (
+        patch("app.services.analysis_service.get_settings", return_value=_test_settings()),
+        patch(
+            "app.services.gemini_service.genai.Client",
+            _mock_client_with_response(fake_resp),
+        ),
+        TestClient(app) as client,
+    ):
+        res = client.post(
+            "/api/v1/analyze",
+            json={"code": "def f(x):\n    return x", "language": "python"},
+        )
+
+    assert res.status_code == 200
+    body = res.json()
+    assert body["explain_level"] == "beginner"
+    assert body["fix_first"] is None
+    assert body["good_things"] is None
+    assert body["issues"][0]["what_happened"] is None
+    assert body["issues"][0]["why_it_matters"] is None
+    assert body["issues"][0]["how_to_fix"] is None

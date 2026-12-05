@@ -1,9 +1,12 @@
+import type { ExplainLevel } from "../types/analysis.ts";
 import {
   SUPPORTED_LANGUAGES,
   type SupportedLanguageId,
 } from "../types/editor.ts";
 
 export const SETTINGS_STORAGE_KEY = "codelens.settings.v1";
+
+export const EXPLAIN_LEVELS = ["beginner", "standard"] as const;
 
 export const EDITOR_FONT_SIZES = [12, 13, 14, 15, 16, 18] as const;
 export type EditorFontSize = (typeof EDITOR_FONT_SIZES)[number];
@@ -24,6 +27,7 @@ export interface AppSettings {
   accentIntensity: AccentIntensity;
   animationLevel: AnimationLevel;
   grainEffect: boolean;
+  explainLevel: ExplainLevel;
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -36,6 +40,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   accentIntensity: "standard",
   animationLevel: "full",
   grainEffect: true,
+  explainLevel: "beginner",
 };
 
 function isValidFontSize(value: unknown): value is EditorFontSize {
@@ -63,6 +68,13 @@ function isValidAnimationLevel(value: unknown): value is AnimationLevel {
   return (
     typeof value === "string" &&
     (ANIMATION_LEVELS as readonly string[]).includes(value)
+  );
+}
+
+function isValidExplainLevel(value: unknown): value is ExplainLevel {
+  return (
+    typeof value === "string" &&
+    (EXPLAIN_LEVELS as readonly string[]).includes(value)
   );
 }
 
@@ -106,6 +118,9 @@ export function sanitizeSettings(raw: unknown): AppSettings {
       typeof candidate.grainEffect === "boolean"
         ? candidate.grainEffect
         : DEFAULT_SETTINGS.grainEffect,
+    explainLevel: isValidExplainLevel(candidate.explainLevel)
+      ? candidate.explainLevel
+      : DEFAULT_SETTINGS.explainLevel,
   };
 }
 

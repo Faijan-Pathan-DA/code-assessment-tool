@@ -4,6 +4,27 @@ export type IssueSeverity = "critical" | "high" | "medium" | "low" | "info";
 
 export type AnalysisMode = "quick_scan" | "deep_audit" | "security" | "refactor";
 
+export type ExplainLevel = "beginner" | "standard";
+
+export interface ExplainLevelOption {
+  id: ExplainLevel;
+  label: string;
+  description: string;
+}
+
+export const EXPLAIN_LEVELS_META: readonly ExplainLevelOption[] = [
+  {
+    id: "beginner",
+    label: "BEGINNER",
+    description: "Plain-English WHAT / WHY / HOW explanations with learning tips.",
+  },
+  {
+    id: "standard",
+    label: "STANDARD",
+    description: "Concise technical review notes for experienced developers.",
+  },
+] as const;
+
 export interface AnalysisModeOption {
   id: AnalysisMode;
   label: string;
@@ -48,6 +69,11 @@ export interface AnalysisIssue {
   explanation: string;
   suggestion: string;
   corrected_code: string | null;
+  plain_title?: string | null;
+  what_happened?: string | null;
+  why_it_matters?: string | null;
+  how_to_fix?: string | null;
+  beginner_tip?: string | null;
 }
 
 export interface IssueSummaryCounts {
@@ -75,6 +101,7 @@ export interface AnalysisResponseData {
   status: "completed";
   language: string;
   analysis_mode?: AnalysisMode | null;
+  explain_level?: ExplainLevel | null;
   quality_score: number;
   summary: string;
   issue_summary: IssueSummaryCounts;
@@ -84,4 +111,6 @@ export interface AnalysisResponseData {
   space_complexity?: string | null;
   improved_code?: string | null;
   suggested_tests?: SuggestedTestCase[] | null;
+  fix_first?: string | null;
+  good_things?: string[] | null;
 }

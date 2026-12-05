@@ -17,11 +17,17 @@ ANALYSIS_MODES: tuple[str, ...] = (
     "refactor",
 )
 
+EXPLAIN_LEVELS: tuple[str, ...] = (
+    "beginner",
+    "standard",
+)
+
 MAX_CODE_BYTES = 100 * 1024  # 100 KB
 
 IssueType = Literal["syntax_error", "bug", "security", "suggestion"]
 IssueSeverity = Literal["critical", "high", "medium", "low", "info"]
 AnalysisMode = Literal["quick_scan", "deep_audit", "security", "refactor"]
+ExplainLevel = Literal["beginner", "standard"]
 
 
 class AnalysisRequest(BaseModel):
@@ -32,6 +38,10 @@ class AnalysisRequest(BaseModel):
     analysis_mode: AnalysisMode | None = Field(
         default=None,
         description="Optional analysis focus mode (quick_scan, deep_audit, security, refactor).",
+    )
+    explain_level: ExplainLevel | None = Field(
+        default=None,
+        description="Optional explanation level (beginner or standard). Defaults to beginner.",
     )
 
     @field_validator("code")
@@ -87,6 +97,11 @@ class GeminiIssueDraft(BaseModel):
     explanation: str = Field(..., min_length=1, max_length=2000)
     suggestion: str = Field(..., min_length=1, max_length=2000)
     corrected_code: str | None = Field(default=None, max_length=10000)
+    plain_title: str | None = Field(default=None, max_length=200)
+    what_happened: str | None = Field(default=None, max_length=2000)
+    why_it_matters: str | None = Field(default=None, max_length=2000)
+    how_to_fix: str | None = Field(default=None, max_length=2000)
+    beginner_tip: str | None = Field(default=None, max_length=1000)
 
 
 class GeminiAnalysisDraft(BaseModel):
@@ -99,6 +114,8 @@ class GeminiAnalysisDraft(BaseModel):
     space_complexity: str | None = Field(default=None, max_length=120)
     improved_code: str | None = Field(default=None, max_length=100000)
     suggested_tests: list[SuggestedTestCase] | None = None
+    fix_first: str | None = Field(default=None, max_length=1000)
+    good_things: list[str] | None = None
     issues: list[GeminiIssueDraft] = Field(default_factory=list)
 
 
@@ -114,6 +131,11 @@ class AnalysisIssue(BaseModel):
     explanation: str
     suggestion: str
     corrected_code: str | None = None
+    plain_title: str | None = None
+    what_happened: str | None = None
+    why_it_matters: str | None = None
+    how_to_fix: str | None = None
+    beginner_tip: str | None = None
 
 
 class IssueSummaryCounts(BaseModel):
@@ -131,6 +153,7 @@ class AnalysisResponse(BaseModel):
     status: Literal["completed"] = "completed"
     language: str
     analysis_mode: AnalysisMode | None = None
+    explain_level: ExplainLevel | None = None
     quality_score: int = Field(..., ge=0, le=100)
     summary: str
     issue_summary: IssueSummaryCounts
@@ -140,3 +163,5 @@ class AnalysisResponse(BaseModel):
     space_complexity: str | None = None
     improved_code: str | None = None
     suggested_tests: list[SuggestedTestCase] | None = None
+    fix_first: str | None = None
+    good_things: list[str] | None = None

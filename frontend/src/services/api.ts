@@ -1,11 +1,12 @@
 import axios from "axios";
-import type { AnalysisMode, AnalysisResponseData } from "../types/analysis";
+import type { AnalysisMode, AnalysisResponseData, ExplainLevel } from "../types/analysis";
 import type { SupportedLanguageId } from "../types/editor";
 
 export interface AnalyzeRequestPayload {
   code: string;
   language: SupportedLanguageId;
   analysis_mode?: AnalysisMode;
+  explain_level?: ExplainLevel;
 }
 
 export type AnalyzeOutcome =

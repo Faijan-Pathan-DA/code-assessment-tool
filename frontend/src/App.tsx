@@ -28,6 +28,7 @@ import {
 } from "./services/api";
 import {
   ANALYSIS_MODES,
+  EXPLAIN_LEVELS_META,
   type AnalysisIssue,
   type AnalysisMode,
   type AnalysisResponseData,
@@ -178,18 +179,21 @@ export default function App() {
     };
   }, []);
 
-  const handleUpdateSettings = (patch: Partial<AppSettings>) => {
-    setSettings((prev) => {
-      const saved = saveSettings({ ...prev, ...patch });
-      if (patch.defaultLanguage && code.length === 0) {
-        const option = getLanguageOption(saved.defaultLanguage);
-        setLanguage(saved.defaultLanguage);
-        setMonacoLanguage(option.monacoLanguage);
-        setFileName(option.defaultFileName);
-      }
-      return saved;
-    });
-  };
+  const handleUpdateSettings = useCallback(
+    (patch: Partial<AppSettings>) => {
+      setSettings((prev) => {
+        const saved = saveSettings({ ...prev, ...patch });
+        if (patch.defaultLanguage && code.length === 0) {
+          const option = getLanguageOption(saved.defaultLanguage);
+          setLanguage(saved.defaultLanguage);
+          setMonacoLanguage(option.monacoLanguage);
+          setFileName(option.defaultFileName);
+        }
+        return saved;
+      });
+    },
+    [code.length],
+  );
 
   const handleResetSettings = () => {
     const saved = saveSettings(DEFAULT_SETTINGS);
@@ -425,6 +429,7 @@ export default function App() {
         code,
         language,
         analysis_mode: analysisMode,
+        explain_level: settings.explainLevel,
       });
       setLastLatencyMs(outcome.latencyMs);
       if (outcome.ok) {
@@ -447,7 +452,7 @@ export default function App() {
     } finally {
       setIsAnalyzing(false);
     }
-  }, [isAnalyzing, code, language, analysisMode, fileName]);
+  }, [isAnalyzing, code, language, analysisMode, settings.explainLevel, fileName]);
 
   // Global keyboard shortcuts: Ctrl+K (command palette), Ctrl+Enter (run analysis), Escape (close dialogs)
   useEffect(() => {
@@ -581,13 +586,27 @@ export default function App() {
       },
     }));
 
-    return [...base, ...modeCommands, ...langCommands];
+    const explainCommands: PaletteCommand[] = EXPLAIN_LEVELS_META.map((opt) => ({
+      id: `explain-${opt.id}`,
+      group: "EXPLAIN",
+      label: `Set Explanation Level: ${opt.label}`,
+      hint: settings.explainLevel === opt.id ? "ACTIVE" : undefined,
+      keywords: `explain level ${opt.label} ${opt.description}`,
+      action: () => {
+        handleUpdateSettings({ explainLevel: opt.id });
+        setActiveNav("new-analysis");
+      },
+    }));
+
+    return [...base, ...explainCommands, ...modeCommands, ...langCommands];
   }, [
     isAnalyzing,
     code.length,
     analysisResult,
     language,
     analysisMode,
+    settings.explainLevel,
+    handleUpdateSettings,
     handleAnalyzeClick,
     handleLoadExample,
     handleClearCode,
@@ -633,6 +652,10 @@ export default function App() {
             languageLabel={activeLanguageOption.label}
             analysisMode={analysisMode}
             onModeChange={setAnalysisMode}
+            explainLevel={settings.explainLevel}
+            onExplainLevelChange={(explainLevel) =>
+              handleUpdateSettings({ explainLevel })
+            }
             onOpenCommandPalette={() => setCommandPaletteOpen(true)}
             onOpenMobileMenu={() => setMobileMenuOpen(true)}
             healthStatus={healthStatus}
@@ -723,18 +746,18 @@ export default function App() {
                   </div>
 
                   {/* Main Asymmetric Workstation */}
-                  <main className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-hidden p-2.5 lg:p-3">
-                    <div className="shrink-0">
+                  <main className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-hidden px-3.5 py-2.5 lg:px-4 lg:py-3">
+                    <div className="shrink-0 w-full min-w-0">
                       <WorkspaceOverview
                         history={recentAnalyses}
                         onSelectSample={handleLoadSample}
                       />
                     </div>
 
-                    <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-hidden lg:flex-row">
+                    <div className="codelens-workspace flex min-h-0 flex-1 flex-col gap-2.5 overflow-hidden">
                       <div
-                        className={`min-h-0 min-w-0 flex-1 flex-col overflow-hidden ${
-                          mobilePane === "editor" ? "flex" : "hidden lg:flex"
+                        className={`min-h-0 min-w-0 flex-1 flex-col overflow-hidden lg:flex lg:h-full ${
+                          mobilePane === "editor" ? "flex" : "hidden"
                         }`}
                       >
                         <CodeEditor
@@ -766,8 +789,8 @@ export default function App() {
                       </div>
 
                       <div
-                        className={`min-h-0 min-w-0 flex-col overflow-hidden lg:h-full ${
-                          mobilePane === "results" ? "flex flex-1" : "hidden lg:flex"
+                        className={`min-h-0 min-w-0 flex-col overflow-hidden lg:flex lg:h-full ${
+                          mobilePane === "results" ? "flex flex-1" : "hidden"
                         }`}
                       >
                         <ResultsConsole
@@ -782,6 +805,7 @@ export default function App() {
                           analysisResult={analysisResult}
                           selectedIssueId={selectedIssueId}
                           highlightsStale={Boolean(analysisResult && !decorationsActive)}
+                          explainLevel={settings.explainLevel}
                           motionMode={effectiveMotion}
                           onSelectIssue={handleSelectIssue}
                           onRetryAnalyze={() => void handleAnalyzeClick()}

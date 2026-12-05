@@ -1,18 +1,23 @@
 import { motion } from "framer-motion";
 import type { CategoryScores } from "../../types/analysis";
 import type { AnimationLevel } from "../../utils/settingsStorage";
+import { InfoTooltip } from "../common/InfoTooltip";
 
 interface CategoryBarsProps {
   scores: CategoryScores | null | undefined;
   motionMode: AnimationLevel;
 }
 
-const DIMENSIONS: readonly { key: keyof CategoryScores; label: string }[] = [
-  { key: "correctness", label: "CORRECTNESS" },
-  { key: "security", label: "SECURITY" },
-  { key: "performance", label: "PERFORMANCE" },
-  { key: "readability", label: "READABILITY" },
-  { key: "maintainability", label: "MAINTAINABILITY" },
+const DIMENSIONS: readonly {
+  key: keyof CategoryScores;
+  label: string;
+  techLabel: string;
+}[] = [
+  { key: "correctness", label: "Does it work?", techLabel: "Correctness" },
+  { key: "security", label: "Is it safe?", techLabel: "Security" },
+  { key: "performance", label: "Is it fast?", techLabel: "Performance" },
+  { key: "readability", label: "Easy to read?", techLabel: "Readability" },
+  { key: "maintainability", label: "Easy to change later?", techLabel: "Maintainability" },
 ];
 
 function getBarColorClass(val: number): string {
@@ -27,13 +32,23 @@ export function CategoryBars({ scores, motionMode }: CategoryBarsProps) {
       aria-labelledby="category-scores-heading"
       className="border border-border-subtle bg-bg-surface p-3"
     >
-      <div className="flex items-center justify-between">
-        <h2
-          id="category-scores-heading"
-          className="font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-text-secondary"
-        >
-          // CATEGORY BREAKDOWN
-        </h2>
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <h2
+            id="category-scores-heading"
+            className="font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-text-primary"
+          >
+            // SCORE BY AREA
+          </h2>
+          <span className="font-mono text-[9px] text-text-muted">
+            Category Breakdown
+          </span>
+          <InfoTooltip
+            label="Explain Score by Area"
+            text="Shows scores across five areas: Does it work? (Correctness), Is it safe? (Security), Is it fast? (Performance), Easy to read? (Readability), and Easy to change later? (Maintainability)."
+            align="left"
+          />
+        </div>
         {!scores && (
           <span className="font-mono text-[10px] text-text-muted">
             NOT AVAILABLE
@@ -46,14 +61,19 @@ export function CategoryBars({ scores, motionMode }: CategoryBarsProps) {
           const val = scores ? scores[dim.key] : null;
           return (
             <div key={dim.key} className="space-y-1">
-              <div className="flex items-center justify-between font-mono text-[10px]">
-                <span className="tracking-[0.1em] text-text-secondary">
-                  {dim.label}
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="flex flex-wrap items-baseline gap-1.5">
+                  <span className="text-[11px] font-medium text-text-primary">
+                    {dim.label}
+                  </span>
+                  <span className="font-mono text-[9px] text-text-muted">
+                    {dim.techLabel}
+                  </span>
                 </span>
                 <span
-                  className={
+                  className={`font-mono text-[11px] ${
                     val !== null ? "text-text-primary font-medium" : "text-text-muted"
-                  }
+                  }`}
                 >
                   {val !== null ? `${val}` : "—"}
                 </span>
