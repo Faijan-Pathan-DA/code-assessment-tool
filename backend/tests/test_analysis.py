@@ -689,3 +689,48 @@ def test_optional_beginner_fields_omitted_backward_compatible() -> None:
     assert body["issues"][0]["what_happened"] is None
     assert body["issues"][0]["why_it_matters"] is None
     assert body["issues"][0]["how_to_fix"] is None
+
+
+def test_api_error_logging_includes_details_and_redacts_secrets(caplog) -> None:
+    secret_key = "test-secret-api-key-123456"
+    api_400 = genai_errors.APIError(
+        400,
+        {
+            "error": {
+                "code": 400,
+                "status": "INVALID_ARGUMENT",
+                "message": (
+                    f"Thinking config unsupported on request?key={secret_key} "
+                    "and AIzaSyDummySecretValue999"
+                ),
+                "details": [{"@type": "type.googleapis.com/google.rpc.BadRequest", "reason": "UNSUPPORTED_FIELD"}],
+            }
+        },
+    )
+
+    with (
+        caplog.at_level("WARNING", logger="app.services.gemini_service"),
+        patch(
+            "app.services.analysis_service.get_settings",
+            return_value=_test_settings(api_key=secret_key),
+        ),
+        patch(
+            "app.services.gemini_service.genai.Client",
+            _mock_client_sequence([api_400]),
+        ),
+        TestClient(app) as client,
+    ):
+        res = client.post(
+            "/api/v1/analyze",
+            json={"code": "print(1)", "language": "python"},
+        )
+
+    assert res.status_code == 502
+    records_text = "\n".join(rec.getMessage() for rec in caplog.records)
+    assert "status_code=400" in records_text
+    assert "api_status=INVALID_ARGUMENT" in records_text
+    assert "Thinking config unsupported" in records_text
+    assert "UNSUPPORTED_FIELD" in records_text
+    assert secret_key not in records_text
+    assert "AIzaSyDummySecretValue999" not in records_text
+    assert "[REDACTED]" in records_text

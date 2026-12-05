@@ -17,6 +17,8 @@ from app.services.prompt_service import SYSTEM_INSTRUCTION
 logger = logging.getLogger(__name__)
 
 _FENCE_PATTERN = re.compile(r"^\s*```(?:json)?\s*(.*?)\s*```\s*$", re.DOTALL)
+_SECRET_KEY_PARAM_RE = re.compile(r"([?&]key=)[^&\s\"']+", re.IGNORECASE)
+_GOOGLE_API_KEY_RE = re.compile(r"AIza[0-9A-Za-z_-]{10,}")
 _TRANSIENT_STATUS_CODES: frozenset[int] = frozenset({408, 429, 500, 502, 503, 504})
 _TIMEOUT_STATUS_CODES: frozenset[int] = frozenset({408, 504})
 _AUTH_STATUS_CODES: frozenset[int] = frozenset({401, 403})
@@ -48,6 +50,26 @@ class GeminiUpstreamError(Exception):
 
 class GeminiInvalidResponseError(Exception):
     """Raised when Gemini output is malformed JSON or fails schema validation."""
+
+
+def _sanitize_error_value(value: object, api_key: str) -> str:
+    """Serialize SDK error fields safely for logs without leaking API keys."""
+    if value is None:
+        return "None"
+    if isinstance(value, (dict, list)):
+        try:
+            text = json.dumps(value, ensure_ascii=False, default=str)
+        except TypeError:
+            text = str(value)
+    else:
+        text = str(value)
+
+    cleaned = text.strip()
+    if api_key and len(api_key) >= 6:
+        cleaned = cleaned.replace(api_key, "[REDACTED]")
+    cleaned = _SECRET_KEY_PARAM_RE.sub(r"\1[REDACTED]", cleaned)
+    cleaned = _GOOGLE_API_KEY_RE.sub("[REDACTED]", cleaned)
+    return cleaned
 
 
 def _strip_code_fences(raw_text: str) -> str:
@@ -180,14 +202,26 @@ def _invoke_with_single_retry(
             ) from exc
         except genai_errors.APIError as exc:
             status_code = getattr(exc, "code", None)
+            api_status = getattr(exc, "status", None)
+            error_message = _sanitize_error_value(
+                getattr(exc, "message", None),
+                settings.gemini_api_key,
+            )
+            error_details = _sanitize_error_value(
+                getattr(exc, "details", None),
+                settings.gemini_api_key,
+            )
             is_transient = status_code in _TRANSIENT_STATUS_CODES
             logger.warning(
-                "Gemini APIError | model=%s | status_code=%s | transient=%s | attempt=%d/%d",
+                "Gemini APIError | model=%s | status_code=%s | api_status=%s | transient=%s | attempt=%d/%d | message=%s | details=%s",
                 model_name,
                 status_code,
+                api_status,
                 is_transient,
                 attempt + 1,
                 max_retries + 1,
+                error_message,
+                error_details,
             )
             if is_transient and attempt < max_retries:
                 backoff_s = settings.gemini_retry_backoff_s * (2 ** attempt)
