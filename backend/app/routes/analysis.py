@@ -1,23 +1,31 @@
-from fastapi import APIRouter
-from fastapi.responses import JSONResponse
+from fastapi import APIRouter, HTTPException
 
-from app.schemas.analysis import AnalysisRequest
-from app.services.analysis_service import AnalysisNotImplementedError, analyze_code
+from app.schemas.analysis import AnalysisRequest, AnalysisResponse
+from app.services.analysis_service import analyze_code
+from app.services.gemini_service import (
+    GeminiAuthError,
+    GeminiInvalidResponseError,
+    GeminiRateLimitError,
+    GeminiTimeoutError,
+    GeminiUpstreamError,
+    MissingApiKeyError,
+)
 
 router = APIRouter(prefix="/api/v1", tags=["analysis"])
 
 
-@router.post("/analyze")
-def analyze_endpoint(payload: AnalysisRequest) -> JSONResponse:
-    """Validate an analysis submission and delegate to the analysis service."""
+@router.post("/analyze", response_model=AnalysisResponse)
+def analyze_endpoint(payload: AnalysisRequest) -> AnalysisResponse:
+    """Validate an analysis submission, run AI review, and map errors cleanly."""
     try:
-        analyze_code(payload)
-    except AnalysisNotImplementedError as exc:
-        return JSONResponse(
-            status_code=501,
-            content={
-                "detail": str(exc),
-                "status": "not_implemented",
-            },
-        )
-    return JSONResponse(status_code=200, content={"status": "ok"})
+        return analyze_code(payload)
+    except MissingApiKeyError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except GeminiAuthError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    except GeminiRateLimitError as exc:
+        raise HTTPException(status_code=429, detail=str(exc)) from exc
+    except GeminiTimeoutError as exc:
+        raise HTTPException(status_code=504, detail=str(exc)) from exc
+    except (GeminiInvalidResponseError, GeminiUpstreamError) as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc

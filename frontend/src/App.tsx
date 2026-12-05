@@ -4,7 +4,8 @@ import { AnalysisPanel } from "./components/analysis/AnalysisPanel";
 import { CodeEditor } from "./components/editor/CodeEditor";
 import { Header } from "./components/layout/Header";
 import { Sidebar } from "./components/layout/Sidebar";
-import { requestCodeAnalysis, type AnalysisNotice } from "./services/api";
+import { requestCodeAnalysis } from "./services/api";
+import type { AnalysisResponseData } from "./types/analysis";
 import {
   ALLOWED_FILE_EXTENSIONS,
   PYTHON_SAMPLE_CODE,
@@ -21,7 +22,7 @@ const MAX_LOCAL_FILE_BYTES = 512 * 1024; // 512 KB local editor guard
 
 const NAV_NOTICES: Record<Exclude<NavSectionId, "new-analysis">, string> = {
   "recent-analyses":
-    "Recent Analyses will appear here once the analysis history backend is connected.",
+    "Recent Analyses will appear here once analysis history is implemented.",
   documentation:
     "Documentation will be available in a future phase.",
   settings:
@@ -41,9 +42,10 @@ export default function App() {
 
   const [fileError, setFileError] = useState<string | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
-  const [analyzeNotice, setAnalyzeNotice] = useState<AnalysisNotice | null>(
-    null,
-  );
+  const [analysisError, setAnalysisError] = useState<string | null>(null);
+  const [canRetryAnalysis, setCanRetryAnalysis] = useState(false);
+  const [analysisResult, setAnalysisResult] =
+    useState<AnalysisResponseData | null>(null);
 
   const activeLanguageOption = getLanguageOption(language);
 
@@ -53,6 +55,8 @@ export default function App() {
     setMonacoLanguage(option.monacoLanguage);
     setFileName(option.defaultFileName);
     setFileError(null);
+    setAnalysisError(null);
+    setCanRetryAnalysis(false);
   };
 
   const handleFileSelected = async (file: File) => {
@@ -79,7 +83,9 @@ export default function App() {
       setMonacoLanguage(resolved.monacoLanguage);
       setFileName(file.name);
       setCode(content);
-      setAnalyzeNotice(null);
+      setAnalysisError(null);
+      setCanRetryAnalysis(false);
+      setAnalysisResult(null);
       setActiveNav("new-analysis");
     } catch {
       setFileError(`Unable to read "${file.name}". Please check file permissions.`);
@@ -91,7 +97,9 @@ export default function App() {
     setFileName(activeLanguageOption.defaultFileName);
     setMonacoLanguage(activeLanguageOption.monacoLanguage);
     setFileError(null);
-    setAnalyzeNotice(null);
+    setAnalysisError(null);
+    setCanRetryAnalysis(false);
+    setAnalysisResult(null);
   };
 
   const handleLoadExample = () => {
@@ -100,7 +108,9 @@ export default function App() {
     setFileName(PYTHON_SAMPLE_FILENAME);
     setCode(PYTHON_SAMPLE_CODE);
     setFileError(null);
-    setAnalyzeNotice(null);
+    setAnalysisError(null);
+    setCanRetryAnalysis(false);
+    setAnalysisResult(null);
     setActiveNav("new-analysis");
   };
 
@@ -110,37 +120,40 @@ export default function App() {
     }
 
     if (!code.trim()) {
-      setAnalyzeNotice({
-        kind: "error",
-        message: "Please enter or upload source code before running an analysis.",
-      });
+      setAnalysisError(
+        "Please enter or upload source code before running an analysis.",
+      );
+      setCanRetryAnalysis(false);
       return;
     }
 
     if (!SUPPORTED_LANGUAGES.some((item) => item.id === language)) {
-      setAnalyzeNotice({
-        kind: "error",
-        message: `Unsupported language "${language}".`,
-      });
+      setAnalysisError(`Unsupported language "${language}".`);
+      setCanRetryAnalysis(false);
       return;
     }
 
     const codeBytes = new TextEncoder().encode(code).length;
     if (codeBytes > MAX_CODE_BYTES) {
-      setAnalyzeNotice({
-        kind: "error",
-        message:
-          "Code submission exceeds the 100 KB maximum size limit. Please shorten your input.",
-      });
+      setAnalysisError(
+        "Code submission exceeds the 100 KB maximum size limit. Please shorten your input.",
+      );
+      setCanRetryAnalysis(false);
       return;
     }
 
     setIsAnalyzing(true);
-    setAnalyzeNotice(null);
+    setAnalysisError(null);
+    setCanRetryAnalysis(false);
 
     try {
-      const notice = await requestCodeAnalysis({ code, language });
-      setAnalyzeNotice(notice);
+      const outcome = await requestCodeAnalysis({ code, language });
+      if (outcome.ok) {
+        setAnalysisResult(outcome.data);
+      } else {
+        setAnalysisError(outcome.error);
+        setCanRetryAnalysis(outcome.retryable);
+      }
     } finally {
       setIsAnalyzing(false);
     }
@@ -221,7 +234,9 @@ export default function App() {
           <AnalysisPanel
             hasCode={code.length > 0}
             isAnalyzing={isAnalyzing}
-            analyzeNotice={analyzeNotice}
+            analysisError={analysisError}
+            canRetry={canRetryAnalysis}
+            analysisResult={analysisResult}
             onAnalyzeClick={() => void handleAnalyzeClick()}
           />
         </main>
