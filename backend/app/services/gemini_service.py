@@ -30,6 +30,10 @@ class GeminiAuthError(Exception):
     """Raised when Gemini rejects the API key or credentials (permanent)."""
 
 
+class GeminiPermanentRequestError(Exception):
+    """Raised on non-transient 4xx Gemini API rejections (permanent)."""
+
+
 class GeminiRateLimitError(Exception):
     """Raised when Gemini API returns HTTP 429 rate limit."""
 
@@ -132,6 +136,10 @@ def _map_api_error(exc: genai_errors.APIError) -> Exception:
         return GeminiAuthError(
             "Gemini API authentication failed. Please check the server API key configuration."
         )
+    if isinstance(status_code, int) and 400 <= status_code < 500 and status_code not in _TRANSIENT_STATUS_CODES:
+        return GeminiPermanentRequestError(
+            "The AI analysis service rejected the request configuration."
+        )
     return GeminiUpstreamError(
         "The AI analysis service could not process this request right now."
     )
@@ -186,8 +194,8 @@ def _invoke_with_single_retry(
                 time.sleep(backoff_s)
                 continue
             raise _map_api_error(exc) from exc
-        except GeminiInvalidResponseError:
-            # Do not retry malformed or schema-invalid model responses.
+        except (GeminiInvalidResponseError, GeminiAuthError, GeminiPermanentRequestError):
+            # Do not retry malformed responses or permanent 4xx errors.
             raise
         except Exception as exc:
             logger.error("Unexpected Gemini client failure: %s", type(exc).__name__)

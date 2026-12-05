@@ -1,3 +1,4 @@
+import { AlertTriangle, Bug, Lightbulb, ShieldAlert } from "lucide-react";
 import type { IssueSummaryCounts } from "../../types/analysis";
 
 interface IssueSummaryProps {
@@ -7,47 +8,66 @@ interface IssueSummaryProps {
 interface IssueCategoryConfig {
   key: keyof IssueSummaryCounts;
   label: string;
-  dotClass: string;
+  accentClass: string;
+  icon: typeof Bug;
 }
 
 const CATEGORIES: readonly IssueCategoryConfig[] = [
-  { key: "critical", label: "Critical Issues", dotClass: "bg-semantic-error" },
-  { key: "bugs", label: "Bugs", dotClass: "bg-semantic-warning" },
-  { key: "security", label: "Security", dotClass: "bg-accent" },
-  { key: "suggestions", label: "Suggestions", dotClass: "bg-semantic-success" },
+  {
+    key: "critical",
+    label: "CRITICAL",
+    accentClass: "text-sev-critical",
+    icon: AlertTriangle,
+  },
+  {
+    key: "bugs",
+    label: "BUGS",
+    accentClass: "text-sev-medium",
+    icon: Bug,
+  },
+  {
+    key: "security",
+    label: "SECURITY",
+    accentClass: "text-signal",
+    icon: ShieldAlert,
+  },
+  {
+    key: "suggestions",
+    label: "SUGGEST",
+    accentClass: "text-accent",
+    icon: Lightbulb,
+  },
 ];
 
 export function IssueSummary({ counts }: IssueSummaryProps) {
   return (
     <section
       aria-labelledby="issue-summary-heading"
-      className="rounded-[4px] border border-border bg-surface p-3.5"
+      className="border border-border-subtle bg-bg-surface p-3"
     >
       <h2
         id="issue-summary-heading"
-        className="text-xs font-semibold uppercase tracking-wide text-ink-secondary"
+        className="font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-text-secondary"
       >
-        Issue Summary
+        // SIGNAL COUNTERS
       </h2>
 
-      <div className="mt-2.5 grid grid-cols-2 gap-2">
-        {CATEGORIES.map((category) => {
-          const count = counts ? counts[category.key] : null;
+      <div className="mt-2 grid grid-cols-2 gap-1.5 sm:grid-cols-4 lg:grid-cols-2">
+        {CATEGORIES.map((cat) => {
+          const Icon = cat.icon;
+          const count = counts ? counts[cat.key] : null;
           return (
             <div
-              key={category.label}
-              className="flex items-center justify-between rounded-[4px] border border-border bg-bg-main px-2.5 py-2"
+              key={cat.key}
+              className="flex items-center justify-between border border-border-subtle bg-bg-base px-2 py-1.5"
             >
-              <span className="flex items-center gap-2 text-xs text-ink-secondary min-w-0">
-                <span
-                  className={`h-2 w-2 shrink-0 rounded-full ${category.dotClass}`}
-                  aria-hidden="true"
-                />
-                <span className="truncate">{category.label}</span>
+              <span className="flex items-center gap-1.5 font-mono text-[10px] tracking-[0.08em] text-text-secondary">
+                <Icon className={`h-3 w-3 shrink-0 ${cat.accentClass}`} />
+                <span>{cat.label}</span>
               </span>
               <span
-                className={`font-mono text-xs font-medium ${
-                  count !== null ? "text-ink-primary" : "text-ink-muted"
+                className={`font-mono text-xs font-bold ${
+                  count !== null && count > 0 ? cat.accentClass : "text-text-muted"
                 }`}
               >
                 {count !== null ? count : "—"}

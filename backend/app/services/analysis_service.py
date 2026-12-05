@@ -1,17 +1,22 @@
 import logging
+import re
 
 from app.core.config import Settings, get_settings
 from app.schemas.analysis import (
     AnalysisIssue,
     AnalysisRequest,
     AnalysisResponse,
+    CategoryScores,
     GeminiIssueDraft,
     IssueSummaryCounts,
+    SuggestedTestCase,
 )
 from app.services.gemini_service import call_gemini_analysis
 from app.services.prompt_service import build_analysis_prompt
 
 logger = logging.getLogger(__name__)
+
+_CODE_FENCE_RE = re.compile(r"^\s*```[a-zA-Z0-9_+-]*\s*\n(.*?)\n```\s*$", re.DOTALL)
 
 
 def _sanitize_line_range(
@@ -107,6 +112,49 @@ def _compute_issue_summary(issues: list[AnalysisIssue]) -> IssueSummaryCounts:
     )
 
 
+def _sanitize_category_scores(scores: CategoryScores | None) -> CategoryScores | None:
+    if scores is None:
+        return None
+    return CategoryScores(
+        correctness=max(0, min(100, scores.correctness)),
+        security=max(0, min(100, scores.security)),
+        performance=max(0, min(100, scores.performance)),
+        readability=max(0, min(100, scores.readability)),
+        maintainability=max(0, min(100, scores.maintainability)),
+    )
+
+
+def _sanitize_optional_text(value: str | None) -> str | None:
+    if not isinstance(value, str):
+        return None
+    cleaned = value.strip()
+    return cleaned if cleaned else None
+
+
+def _sanitize_improved_code(value: str | None) -> str | None:
+    if not isinstance(value, str) or not value.strip():
+        return None
+    match = _CODE_FENCE_RE.match(value)
+    cleaned = match.group(1) if match else value
+    cleaned = cleaned.strip("\r\n")
+    return cleaned if cleaned.strip() else None
+
+
+def _sanitize_suggested_tests(
+    tests: list[SuggestedTestCase] | None,
+) -> list[SuggestedTestCase] | None:
+    if not tests:
+        return None
+    cleaned: list[SuggestedTestCase] = []
+    for item in tests:
+        name = item.name.strip()
+        desc = item.description.strip()
+        code = item.code.strip("\r\n")
+        if name and desc and code.strip():
+            cleaned.append(SuggestedTestCase(name=name, description=desc, code=code))
+    return cleaned or None
+
+
 def analyze_code(
     payload: AnalysisRequest,
     settings: Settings | None = None,
@@ -116,12 +164,18 @@ def analyze_code(
     Security: never executes, stores, or logs full user-submitted source code.
     """
     active_settings = settings or get_settings()
+    active_mode = payload.analysis_mode or "deep_audit"
     code_bytes = len(payload.code.encode("utf-8"))
-    prompt, total_lines = build_analysis_prompt(payload.code, payload.language)
+    prompt, total_lines = build_analysis_prompt(
+        payload.code,
+        payload.language,
+        analysis_mode=active_mode,
+    )
 
     logger.info(
-        "Starting code analysis | language=%s | bytes=%d | lines=%d",
+        "Starting code analysis | language=%s | mode=%s | bytes=%d | lines=%d",
         payload.language,
+        active_mode,
         code_bytes,
         total_lines,
     )
@@ -132,8 +186,9 @@ def analyze_code(
     clamped_score = max(0, min(100, draft.quality_score))
 
     logger.info(
-        "Completed code analysis | language=%s | score=%d | issues=%d",
+        "Completed code analysis | language=%s | mode=%s | score=%d | issues=%d",
         payload.language,
+        active_mode,
         clamped_score,
         len(issues),
     )
@@ -141,8 +196,14 @@ def analyze_code(
     return AnalysisResponse(
         status="completed",
         language=payload.language,
+        analysis_mode=active_mode,
         quality_score=clamped_score,
         summary=draft.summary.strip(),
         issue_summary=summary_counts,
         issues=issues,
+        category_scores=_sanitize_category_scores(draft.category_scores),
+        time_complexity=_sanitize_optional_text(draft.time_complexity),
+        space_complexity=_sanitize_optional_text(draft.space_complexity),
+        improved_code=_sanitize_improved_code(draft.improved_code),
+        suggested_tests=_sanitize_suggested_tests(draft.suggested_tests),
     )

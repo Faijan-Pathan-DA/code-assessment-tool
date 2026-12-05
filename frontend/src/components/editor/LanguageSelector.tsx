@@ -19,19 +19,19 @@ export function LanguageSelector({ value, onChange }: LanguageSelectorProps) {
         id="language-selector"
         value={value}
         onChange={(event) => onChange(event.target.value as SupportedLanguageId)}
-        className="h-8 cursor-pointer appearance-none rounded-[4px] border border-border bg-surface pl-2.5 pr-7 text-xs font-medium text-ink-primary transition-colors hover:bg-surface-subtle focus:border-accent"
+        title="Select programming language"
+        className="h-7 cursor-pointer appearance-none rounded-[2px] border border-border-subtle bg-bg-base pl-2.5 pr-7 font-mono text-[11px] font-medium text-text-primary transition-colors hover:border-border-strong focus:border-accent"
       >
         {SUPPORTED_LANGUAGES.map((lang) => (
-          <option key={lang.id} value={lang.id}>
+          <option key={lang.id} value={lang.id} className="bg-bg-surface text-text-primary">
             {lang.label}
           </option>
         ))}
       </select>
       <ChevronDown
-        className="pointer-events-none absolute right-2 h-3.5 w-3.5 text-ink-secondary"
+        className="pointer-events-none absolute right-2 h-3.5 w-3.5 text-text-secondary"
         aria-hidden="true"
       />
     </div>
   );
 }
-

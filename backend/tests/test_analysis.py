@@ -74,7 +74,11 @@ def test_health_endpoint() -> None:
     with TestClient(app) as client:
         res = client.get("/api/health")
     assert res.status_code == 200
-    assert res.json() == {"status": "healthy", "application": "CodeLens"}
+    body = res.json()
+    assert body["status"] == "healthy"
+    assert body["application"] == "CodeLens"
+    assert isinstance(body["model"], str) and len(body["model"]) > 0
+    assert isinstance(body["version"], str) and len(body["version"]) > 0
 
 
 def test_valid_python_code_analysis_and_low_thinking_config() -> None:
@@ -475,3 +479,68 @@ def test_prompt_numbers_lines_and_code_never_executes() -> None:
     assert line_count == 2
     assert "   1 | raise RuntimeError('MUST_NOT_EXECUTE')" in prompt
     assert '<submitted_code language="python">' in prompt
+
+
+def test_analysis_modes_and_optional_enriched_fields() -> None:
+    from app.schemas.analysis import CategoryScores, SuggestedTestCase
+
+    draft = GeminiAnalysisDraft(
+        quality_score=76,
+        summary="Security issues found; improved version and tests provided.",
+        category_scores=CategoryScores(
+            correctness=85,
+            security=40,
+            performance=80,
+            readability=88,
+            maintainability=82,
+        ),
+        time_complexity="O(n)",
+        space_complexity="O(1)",
+        improved_code="```python\ndef safe(x: int) -> int:\n    return x + 1\n```",
+        suggested_tests=[
+            SuggestedTestCase(
+                name="test_safe_positive",
+                description="Verifies positive integer increment.",
+                code="def test_safe_positive():\n    assert safe(2) == 3",
+            )
+        ],
+        issues=[],
+    )
+    fake_resp = SimpleNamespace(parsed=draft, text=draft.model_dump_json())
+    captured: dict = {}
+
+    with (
+        patch("app.services.analysis_service.get_settings", return_value=_test_settings()),
+        patch(
+            "app.services.gemini_service.genai.Client",
+            _mock_client_with_response(fake_resp, captured),
+        ),
+        TestClient(app) as client,
+    ):
+        res = client.post(
+            "/api/v1/analyze",
+            json={
+                "code": "def unsafe(x):\n    return x + 1",
+                "language": "python",
+                "analysis_mode": "security",
+            },
+        )
+        invalid_mode = client.post(
+            "/api/v1/analyze",
+            json={
+                "code": "def unsafe(x):\n    return x + 1",
+                "language": "python",
+                "analysis_mode": "invalid_mode",
+            },
+        )
+
+    assert res.status_code == 200
+    body = res.json()
+    assert body["analysis_mode"] == "security"
+    assert body["category_scores"]["security"] == 40
+    assert body["time_complexity"] == "O(n)"
+    assert body["space_complexity"] == "O(1)"
+    assert body["improved_code"] == "def safe(x: int) -> int:\n    return x + 1"
+    assert len(body["suggested_tests"]) == 1
+    assert "MODE: SECURITY" in captured["last_kwargs"]["contents"]
+    assert invalid_mode.status_code == 422

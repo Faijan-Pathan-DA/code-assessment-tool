@@ -10,10 +10,18 @@ SUPPORTED_LANGUAGES: tuple[str, ...] = (
     "csharp",
 )
 
+ANALYSIS_MODES: tuple[str, ...] = (
+    "quick_scan",
+    "deep_audit",
+    "security",
+    "refactor",
+)
+
 MAX_CODE_BYTES = 100 * 1024  # 100 KB
 
 IssueType = Literal["syntax_error", "bug", "security", "suggestion"]
 IssueSeverity = Literal["critical", "high", "medium", "low", "info"]
+AnalysisMode = Literal["quick_scan", "deep_audit", "security", "refactor"]
 
 
 class AnalysisRequest(BaseModel):
@@ -21,6 +29,10 @@ class AnalysisRequest(BaseModel):
 
     code: str = Field(..., description="Source code text to analyze.")
     language: str = Field(..., description="Target programming language identifier.")
+    analysis_mode: AnalysisMode | None = Field(
+        default=None,
+        description="Optional analysis focus mode (quick_scan, deep_audit, security, refactor).",
+    )
 
     @field_validator("code")
     @classmethod
@@ -46,6 +58,24 @@ class AnalysisRequest(BaseModel):
         return value
 
 
+class CategoryScores(BaseModel):
+    """Optional breakdown scores across quality dimensions."""
+
+    correctness: int = Field(..., ge=0, le=100)
+    security: int = Field(..., ge=0, le=100)
+    performance: int = Field(..., ge=0, le=100)
+    readability: int = Field(..., ge=0, le=100)
+    maintainability: int = Field(..., ge=0, le=100)
+
+
+class SuggestedTestCase(BaseModel):
+    """Optional suggested unit test item."""
+
+    name: str = Field(..., min_length=1, max_length=200)
+    description: str = Field(..., min_length=1, max_length=600)
+    code: str = Field(..., min_length=1, max_length=10000)
+
+
 class GeminiIssueDraft(BaseModel):
     """Raw issue item returned by Gemini before line-range sanitization."""
 
@@ -64,6 +94,11 @@ class GeminiAnalysisDraft(BaseModel):
 
     quality_score: int = Field(..., ge=0, le=100)
     summary: str = Field(..., min_length=1, max_length=1000)
+    category_scores: CategoryScores | None = None
+    time_complexity: str | None = Field(default=None, max_length=120)
+    space_complexity: str | None = Field(default=None, max_length=120)
+    improved_code: str | None = Field(default=None, max_length=100000)
+    suggested_tests: list[SuggestedTestCase] | None = None
     issues: list[GeminiIssueDraft] = Field(default_factory=list)
 
 
@@ -95,7 +130,13 @@ class AnalysisResponse(BaseModel):
 
     status: Literal["completed"] = "completed"
     language: str
+    analysis_mode: AnalysisMode | None = None
     quality_score: int = Field(..., ge=0, le=100)
     summary: str
     issue_summary: IssueSummaryCounts
     issues: list[AnalysisIssue]
+    category_scores: CategoryScores | None = None
+    time_complexity: str | None = None
+    space_complexity: str | None = None
+    improved_code: str | None = None
+    suggested_tests: list[SuggestedTestCase] | None = None

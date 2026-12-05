@@ -14,8 +14,14 @@ STRICT RULES:
 - NEVER invent vulnerabilities or fabricate issues. If the code is clean and well-written, report few or no issues and score it fairly.
 - NEVER claim the code is "completely secure" or "bug-free" solely because no obvious issue was found, and NEVER claim to have executed or tested the code.
 - Explain issues in clear, plain English with concrete, actionable suggestions.
-- Provide `corrected_code` only when a concise corrected snippet is helpful; do NOT include line-number prefixes in `corrected_code`.
+- Provide `corrected_code` only when a concise corrected snippet is helpful; do NOT include line-number prefixes in `corrected_code` or `improved_code`.
 - Avoid duplicate findings. Prioritize the most impactful issues first.
+
+ADDITIONAL STRUCTURED FIELDS:
+- `category_scores`: Estimate 0-100 scores for correctness, security, performance, readability, and maintainability.
+- `time_complexity` & `space_complexity`: Provide concise Big-O estimates (e.g. "O(n)", "O(1)") when determinable from the snippet, or null if uncertain.
+- `improved_code`: Provide the complete improved version of the submitted source code preserving intended behavior while fixing identified defects (without line-number prefixes). If the code already needs no changes, set `improved_code` to null.
+- `suggested_tests`: Provide 1-3 concise, runnable unit test cases in the target language verifying normal behavior and edge cases fixed by your findings, or null if not applicable.
 
 LINE NUMBER RULES:
 - The submitted code is shown with 1-indexed line prefixes formatted as `NNNN | <code>` strictly so you can read exact line numbers.
@@ -58,8 +64,32 @@ LANGUAGE_GUIDANCE: dict[str, str] = {
     ),
 }
 
+MODE_GUIDANCE: dict[str, str] = {
+    "quick_scan": (
+        "MODE: QUICK SCAN — Prioritize only critical/high syntax errors, bugs, and obvious "
+        "security flaws. Keep explanations brief and return only the highest-priority findings."
+    ),
+    "deep_audit": (
+        "MODE: DEEP AUDIT — Perform a thorough assessment across syntax, logic bugs, security, "
+        "performance, complexity, complete improved_code, and suggested_tests."
+    ),
+    "security": (
+        "MODE: SECURITY — Prioritize security vulnerabilities (injection, hardcoded secrets, "
+        "unsafe deserialization, path traversal, XSS, auth/input validation flaws) while noting "
+        "any blocking syntax errors."
+    ),
+    "refactor": (
+        "MODE: REFACTOR — Prioritize readability, structure, naming, duplication removal, "
+        "idiomatic patterns, maintainability, and a clean complete improved_code."
+    ),
+}
 
-def build_analysis_prompt(code: str, language: str) -> tuple[str, int]:
+
+def build_analysis_prompt(
+    code: str,
+    language: str,
+    analysis_mode: str | None = None,
+) -> tuple[str, int]:
     """Format source code with 1-indexed line prefixes for accurate line citations.
 
     Returns (prompt_text, total_line_count).
@@ -75,9 +105,12 @@ def build_analysis_prompt(code: str, language: str) -> tuple[str, int]:
         language,
         "Apply standard static review checks for the specified language.",
     )
+    active_mode = analysis_mode or "deep_audit"
+    mode_notes = MODE_GUIDANCE.get(active_mode, MODE_GUIDANCE["deep_audit"])
 
     prompt = (
         f"Target language: {language}\n"
+        f"{mode_notes}\n"
         f"Total lines: {len(lines)}\n"
         f"Language review focus: {language_notes}\n\n"
         "Inspect the untrusted source code inside <submitted_code> below. "

@@ -1,15 +1,32 @@
 import axios from "axios";
-import type { AnalysisResponseData } from "../types/analysis";
+import type { AnalysisMode, AnalysisResponseData } from "../types/analysis";
 import type { SupportedLanguageId } from "../types/editor";
 
 export interface AnalyzeRequestPayload {
   code: string;
   language: SupportedLanguageId;
+  analysis_mode?: AnalysisMode;
 }
 
 export type AnalyzeOutcome =
-  | { ok: true; data: AnalysisResponseData }
-  | { ok: false; error: string; retryable: boolean };
+  | { ok: true; data: AnalysisResponseData; latencyMs: number }
+  | { ok: false; error: string; retryable: boolean; latencyMs: number };
+
+export type HealthStatus = "online" | "waking" | "offline";
+
+export interface HealthTelemetry {
+  status: HealthStatus;
+  model: string | null;
+  version: string | null;
+  latencyMs: number | null;
+}
+
+interface HealthApiResponse {
+  status?: string;
+  application?: string;
+  model?: string;
+  version?: string;
+}
 
 interface ApiErrorResponse {
   detail?: string;
@@ -30,24 +47,74 @@ export const apiClient = axios.create({
   },
 });
 
+export async function checkBackendHealth(
+  onWaking?: () => void,
+  slowThresholdMs = 3000,
+): Promise<HealthTelemetry> {
+  const startedAt = performance.now();
+  const slowTimer = window.setTimeout(() => {
+    onWaking?.();
+  }, slowThresholdMs);
+
+  try {
+    const response = await apiClient.get<HealthApiResponse>("/api/health", {
+      timeout: 10000,
+    });
+    const latencyMs = Math.round(performance.now() - startedAt);
+    window.clearTimeout(slowTimer);
+
+    const data = response.data;
+    if (data?.status === "healthy") {
+      return {
+        status: "online",
+        model: typeof data.model === "string" && data.model.trim() ? data.model : null,
+        version: typeof data.version === "string" && data.version.trim() ? data.version : null,
+        latencyMs,
+      };
+    }
+
+    return {
+      status: "offline",
+      model: null,
+      version: null,
+      latencyMs,
+    };
+  } catch {
+    window.clearTimeout(slowTimer);
+    return {
+      status: "offline",
+      model: null,
+      version: null,
+      latencyMs: null,
+    };
+  }
+}
+
 export async function requestCodeAnalysis(
   payload: AnalyzeRequestPayload,
 ): Promise<AnalyzeOutcome> {
+  const startedAt = performance.now();
+
   try {
     const response = await apiClient.post<AnalysisResponseData>(
       "/api/v1/analyze",
       payload,
     );
+    const latencyMs = Math.round(performance.now() - startedAt);
     return {
       ok: true,
       data: response.data,
+      latencyMs,
     };
   } catch (error: unknown) {
+    const latencyMs = Math.round(performance.now() - startedAt);
+
     if (!axios.isAxiosError<ApiErrorResponse>(error)) {
       return {
         ok: false,
         error: "An unexpected error occurred while submitting code.",
         retryable: true,
+        latencyMs,
       };
     }
 
@@ -57,6 +124,7 @@ export async function requestCodeAnalysis(
         error:
           "The analysis request timed out while waiting for the server. Please retry.",
         retryable: true,
+        latencyMs,
       };
     }
 
@@ -66,6 +134,7 @@ export async function requestCodeAnalysis(
         error:
           "Unable to connect to the CodeLens backend. Ensure the API server is running and retry.",
         retryable: true,
+        latencyMs,
       };
     }
 
@@ -79,6 +148,7 @@ export async function requestCodeAnalysis(
           serverMessage ||
           "Rate limit reached on the AI service. Please wait a moment and retry.",
         retryable: true,
+        latencyMs,
       };
     }
 
@@ -89,15 +159,16 @@ export async function requestCodeAnalysis(
           serverMessage ||
           "The AI analysis service is not configured on the server.",
         retryable: false,
+        latencyMs,
       };
     }
 
     if (status === 504) {
       return {
         ok: false,
-        error:
-          serverMessage || "The AI analysis timed out. Please retry.",
+        error: serverMessage || "The AI analysis timed out. Please retry.",
         retryable: true,
+        latencyMs,
       };
     }
 
@@ -107,6 +178,7 @@ export async function requestCodeAnalysis(
         error:
           serverMessage || "The submitted code or language failed validation.",
         retryable: false,
+        latencyMs,
       };
     }
 
@@ -117,6 +189,7 @@ export async function requestCodeAnalysis(
           serverMessage ||
           "The AI analysis service encountered a temporary error. Please retry.",
         retryable: true,
+        latencyMs,
       };
     }
 
@@ -126,6 +199,7 @@ export async function requestCodeAnalysis(
         serverMessage ||
         `Request failed with status ${status}. Please try again.`,
       retryable: false,
+      latencyMs,
     };
   }
 }

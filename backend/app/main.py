@@ -19,6 +19,8 @@ logger = logging.getLogger(__name__)
 class HealthResponse(BaseModel):
     status: str
     application: str
+    model: str
+    version: str
 
 
 def create_app() -> FastAPI:
@@ -71,8 +73,14 @@ def create_app() -> FastAPI:
 
     @application.get("/api/health", response_model=HealthResponse)
     def health_check() -> HealthResponse:
-        """Return service health status for CodeLens."""
-        return HealthResponse(status="healthy", application=settings.app_name)
+        """Return service health status and active model telemetry for CodeLens."""
+        current_settings = get_settings()
+        return HealthResponse(
+            status="healthy",
+            application=current_settings.app_name,
+            model=current_settings.gemini_model,
+            version=current_settings.app_version,
+        )
 
     application.include_router(analysis_router)
     return application

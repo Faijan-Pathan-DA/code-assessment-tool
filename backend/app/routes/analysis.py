@@ -5,6 +5,7 @@ from app.services.analysis_service import analyze_code
 from app.services.gemini_service import (
     GeminiAuthError,
     GeminiInvalidResponseError,
+    GeminiPermanentRequestError,
     GeminiRateLimitError,
     GeminiTimeoutError,
     GeminiUpstreamError,
@@ -21,7 +22,7 @@ def analyze_endpoint(payload: AnalysisRequest) -> AnalysisResponse:
         return analyze_code(payload)
     except MissingApiKeyError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
-    except GeminiAuthError as exc:
+    except (GeminiAuthError, GeminiPermanentRequestError) as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
     except GeminiRateLimitError as exc:
         raise HTTPException(status_code=429, detail=str(exc)) from exc
