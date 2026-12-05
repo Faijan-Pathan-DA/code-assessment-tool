@@ -4,16 +4,19 @@ import { AnalysisPanel } from "./components/analysis/AnalysisPanel";
 import { CodeEditor } from "./components/editor/CodeEditor";
 import { Header } from "./components/layout/Header";
 import { Sidebar } from "./components/layout/Sidebar";
+import { requestCodeAnalysis, type AnalysisNotice } from "./services/api";
 import {
   ALLOWED_FILE_EXTENSIONS,
   PYTHON_SAMPLE_CODE,
   PYTHON_SAMPLE_FILENAME,
+  SUPPORTED_LANGUAGES,
   getLanguageOption,
   resolveLanguageFromFilename,
   type NavSectionId,
   type SupportedLanguageId,
 } from "./types/editor";
 
+const MAX_CODE_BYTES = 100 * 1024; // 100 KB submission limit (matches backend)
 const MAX_LOCAL_FILE_BYTES = 512 * 1024; // 512 KB local editor guard
 
 const NAV_NOTICES: Record<Exclude<NavSectionId, "new-analysis">, string> = {
@@ -37,7 +40,10 @@ export default function App() {
   const [code, setCode] = useState<string>("");
 
   const [fileError, setFileError] = useState<string | null>(null);
-  const [analyzeNotice, setAnalyzeNotice] = useState<string | null>(null);
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [analyzeNotice, setAnalyzeNotice] = useState<AnalysisNotice | null>(
+    null,
+  );
 
   const activeLanguageOption = getLanguageOption(language);
 
@@ -73,6 +79,7 @@ export default function App() {
       setMonacoLanguage(resolved.monacoLanguage);
       setFileName(file.name);
       setCode(content);
+      setAnalyzeNotice(null);
       setActiveNav("new-analysis");
     } catch {
       setFileError(`Unable to read "${file.name}". Please check file permissions.`);
@@ -84,6 +91,7 @@ export default function App() {
     setFileName(activeLanguageOption.defaultFileName);
     setMonacoLanguage(activeLanguageOption.monacoLanguage);
     setFileError(null);
+    setAnalyzeNotice(null);
   };
 
   const handleLoadExample = () => {
@@ -92,13 +100,50 @@ export default function App() {
     setFileName(PYTHON_SAMPLE_FILENAME);
     setCode(PYTHON_SAMPLE_CODE);
     setFileError(null);
+    setAnalyzeNotice(null);
     setActiveNav("new-analysis");
   };
 
-  const handleAnalyzeClick = () => {
-    setAnalyzeNotice(
-      "Code analysis will be available once the analysis engine is connected.",
-    );
+  const handleAnalyzeClick = async () => {
+    if (isAnalyzing) {
+      return;
+    }
+
+    if (!code.trim()) {
+      setAnalyzeNotice({
+        kind: "error",
+        message: "Please enter or upload source code before running an analysis.",
+      });
+      return;
+    }
+
+    if (!SUPPORTED_LANGUAGES.some((item) => item.id === language)) {
+      setAnalyzeNotice({
+        kind: "error",
+        message: `Unsupported language "${language}".`,
+      });
+      return;
+    }
+
+    const codeBytes = new TextEncoder().encode(code).length;
+    if (codeBytes > MAX_CODE_BYTES) {
+      setAnalyzeNotice({
+        kind: "error",
+        message:
+          "Code submission exceeds the 100 KB maximum size limit. Please shorten your input.",
+      });
+      return;
+    }
+
+    setIsAnalyzing(true);
+    setAnalyzeNotice(null);
+
+    try {
+      const notice = await requestCodeAnalysis({ code, language });
+      setAnalyzeNotice(notice);
+    } finally {
+      setIsAnalyzing(false);
+    }
   };
 
   return (
@@ -175,8 +220,9 @@ export default function App() {
 
           <AnalysisPanel
             hasCode={code.length > 0}
+            isAnalyzing={isAnalyzing}
             analyzeNotice={analyzeNotice}
-            onAnalyzeClick={handleAnalyzeClick}
+            onAnalyzeClick={() => void handleAnalyzeClick()}
           />
         </main>
       </div>

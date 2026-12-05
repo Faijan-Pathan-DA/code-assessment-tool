@@ -1,10 +1,19 @@
-import os
-from dotenv import load_dotenv
-from fastapi import FastAPI
+import logging
+
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-load_dotenv()
+from app.core.config import get_settings
+from app.routes.analysis import router as analysis_router
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s | %(levelname)-7s | %(name)s | %(message)s",
+)
+logger = logging.getLogger(__name__)
 
 
 class HealthResponse(BaseModel):
@@ -12,21 +21,61 @@ class HealthResponse(BaseModel):
     application: str
 
 
-app = FastAPI(title="CodeLens API", version="0.1.0")
+def create_app() -> FastAPI:
+    settings = get_settings()
 
-raw_origins = os.getenv("CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173")
-allowed_origins = [origin.strip() for origin in raw_origins.split(",") if origin.strip()]
+    application = FastAPI(
+        title=f"{settings.app_name} API",
+        version=settings.app_version,
+    )
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=allowed_origins,
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+    application.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.allowed_origins,
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
+    @application.exception_handler(RequestValidationError)
+    async def validation_exception_handler(
+        _request: Request,
+        exc: RequestValidationError,
+    ) -> JSONResponse:
+        errors = [
+            {
+                "field": ".".join(str(part) for part in err.get("loc", ())),
+                "message": err.get("msg", "Invalid input."),
+            }
+            for err in exc.errors()
+        ]
+        summary = errors[0]["message"] if errors else "Invalid request payload."
+        return JSONResponse(
+            status_code=422,
+            content={
+                "detail": summary,
+                "errors": errors,
+            },
+        )
+
+    @application.exception_handler(Exception)
+    async def unhandled_exception_handler(
+        _request: Request,
+        _exc: Exception,
+    ) -> JSONResponse:
+        logger.error("Unhandled server error while processing request")
+        return JSONResponse(
+            status_code=500,
+            content={"detail": "An unexpected internal server error occurred."},
+        )
+
+    @application.get("/api/health", response_model=HealthResponse)
+    def health_check() -> HealthResponse:
+        """Return service health status for CodeLens."""
+        return HealthResponse(status="healthy", application=settings.app_name)
+
+    application.include_router(analysis_router)
+    return application
 
 
-@app.get("/api/health", response_model=HealthResponse)
-def health_check() -> HealthResponse:
-    """Return service health status for CodeLens."""
-    return HealthResponse(status="healthy", application="CodeLens")
+app = create_app()

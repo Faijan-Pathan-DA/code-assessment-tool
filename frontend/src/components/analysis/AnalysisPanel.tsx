@@ -1,18 +1,23 @@
-import { Info, Play, ShieldCheck } from "lucide-react";
+import { AlertCircle, Info, Loader2, Play, ShieldCheck } from "lucide-react";
+import type { AnalysisNotice } from "../../services/api";
 import { IssueSummary } from "./IssueSummary";
 import { QualityScore } from "./QualityScore";
 
 interface AnalysisPanelProps {
   hasCode: boolean;
-  analyzeNotice: string | null;
+  isAnalyzing: boolean;
+  analyzeNotice: AnalysisNotice | null;
   onAnalyzeClick: () => void;
 }
 
 export function AnalysisPanel({
   hasCode,
+  isAnalyzing,
   analyzeNotice,
   onAnalyzeClick,
 }: AnalysisPanelProps) {
+  const isError = analyzeNotice?.kind === "error";
+
   return (
     <aside
       aria-label="Analysis results"
@@ -23,20 +28,39 @@ export function AnalysisPanel({
         <button
           type="button"
           onClick={onAnalyzeClick}
-          className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-[4px] bg-accent px-4 py-2.5 text-xs font-semibold tracking-wide text-surface transition-colors hover:bg-accent-hover"
+          disabled={isAnalyzing}
+          aria-busy={isAnalyzing}
+          className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-[4px] bg-accent px-4 py-2.5 text-xs font-semibold tracking-wide text-surface transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-70"
         >
-          <Play className="h-3.5 w-3.5 fill-current" />
-          <span>Analyze Code</span>
+          {isAnalyzing ? (
+            <>
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              <span>Connecting...</span>
+            </>
+          ) : (
+            <>
+              <Play className="h-3.5 w-3.5 fill-current" />
+              <span>Analyze Code</span>
+            </>
+          )}
         </button>
 
         {analyzeNotice && (
           <div
-            role="status"
+            role={isError ? "alert" : "status"}
             aria-live="polite"
-            className="mt-2.5 flex items-start gap-2 rounded-[4px] border border-accent/35 bg-[#FBF4EE] px-3 py-2 text-xs text-ink-primary"
+            className={`mt-2.5 flex items-start gap-2 rounded-[4px] border px-3 py-2 text-xs ${
+              isError
+                ? "border-semantic-error/35 bg-[#FDF3F3] text-semantic-error"
+                : "border-accent/35 bg-[#FBF4EE] text-ink-primary"
+            }`}
           >
-            <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent" />
-            <span>{analyzeNotice}</span>
+            {isError ? (
+              <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-semantic-error" />
+            ) : (
+              <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent" />
+            )}
+            <span>{analyzeNotice.message}</span>
           </div>
         )}
       </div>
@@ -79,4 +103,3 @@ export function AnalysisPanel({
     </aside>
   );
 }
-
