@@ -1,6 +1,6 @@
-# CodeLens — AI-Powered Code Assessment & Improvement Tool
+# FaizanLens — AI-Powered Code Assessment & Improvement Tool
 
-CodeLens is a developer-focused code analysis web application where users paste or upload source code to receive syntax/logic bug detection, security weakness explanations, highlighted problematic lines, suggested fixes, and an overall code quality score.
+FaizanLens is a developer-focused code analysis web application where users paste or upload source code to receive syntax/logic bug detection, security weakness explanations, highlighted problematic lines, suggested fixes, and an overall code quality score.
 
 ## Technology Stack
 
@@ -21,7 +21,7 @@ CodeLens is a developer-focused code analysis web application where users paste 
 ## Project Structure
 
 ```text
-CodeLens/
+FaizanLens/
 ├── frontend/
 ├── backend/
 │   ├── app/

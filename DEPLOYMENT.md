@@ -1,6 +1,6 @@
-# CodeLens Production Deployment Guide
+# FaizanLens Production Deployment Guide
 
-CodeLens uses a split architecture:
+FaizanLens uses a split architecture:
 - **Frontend**: React + TypeScript + Vite SPA hosted on **Vercel**
 - **Backend**: FastAPI + Google Gemini API service hosted on **Render**
 

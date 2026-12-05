@@ -137,7 +137,7 @@ export function Sidebar({
             {!isCollapsed && (
               <div className="min-w-0">
                 <div className="font-display text-xs font-bold tracking-[0.14em] text-text-primary leading-none">
-                  CODELENS
+                  FAIZANLENS
                 </div>
                 <div className="mt-1 font-mono text-[9px] uppercase tracking-[0.14em] text-text-muted leading-none">
                   FORENSIC LAB

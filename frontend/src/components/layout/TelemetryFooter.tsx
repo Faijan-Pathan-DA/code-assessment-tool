@@ -77,7 +77,7 @@ export function TelemetryFooter({
           STATE: <strong className={stateColorClass}>{appState}</strong>
         </span>
         <span className="hidden text-text-muted sm:inline">
-          CODELENS // UNDERSTAND YOUR CODE
+          FAIZANLENS // UNDERSTAND YOUR CODE
         </span>
       </div>
     </footer>

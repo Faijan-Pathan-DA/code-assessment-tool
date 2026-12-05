@@ -188,7 +188,7 @@ export function DocumentationPage({ onBackToAnalyzer }: DocumentationPageProps) 
                 </div>
                 <div>
                   <h2 className="font-display text-sm font-bold tracking-[0.06em] text-text-primary">
-                    CODELENS DOCUMENTATION
+                    FAIZANLENS DOCUMENTATION
                   </h2>
                   <p className="mt-1 text-xs leading-relaxed text-text-secondary">
                     Technical reference for analyzing code, interpreting diagnostics, and reviewing suggested patches.
@@ -212,7 +212,7 @@ export function DocumentationPage({ onBackToAnalyzer }: DocumentationPageProps) 
               01 // Overview
             </h3>
             <p className="mt-2.5 text-xs leading-relaxed text-text-secondary">
-              <strong className="font-semibold text-text-primary">CodeLens</strong> (
+              <strong className="font-semibold text-text-primary">FaizanLens</strong> (
               <span className="italic text-text-primary">Understand your code. Improve your craft.</span>) is an AI-powered forensic code assessment and improvement workstation. It helps developers inspect source files for syntax errors, logical bugs, potential security weaknesses, complexity characteristics, and maintainability improvements.
             </p>
           </section>
@@ -378,7 +378,7 @@ export function DocumentationPage({ onBackToAnalyzer }: DocumentationPageProps) 
               07 // Code Improvements
             </h3>
             <p className="mt-2 text-xs leading-relaxed text-text-secondary">
-              Each finding includes an explanation, a recommendation, and an optional <strong className="font-medium text-text-primary">PATCH SNIPPET</strong> with a <code className="font-mono text-text-primary">COPY</code> button. When whole-file improved code is returned, you can inspect the diff, download it, or apply it intentionally via <code className="font-mono text-text-primary">APPLY FIX TO EDITOR</code>. CodeLens never alters your source code automatically.
+              Each finding includes an explanation, a recommendation, and an optional <strong className="font-medium text-text-primary">PATCH SNIPPET</strong> with a <code className="font-mono text-text-primary">COPY</code> button. When whole-file improved code is returned, you can inspect the diff, download it, or apply it intentionally via <code className="font-mono text-text-primary">APPLY FIX TO EDITOR</code>. FaizanLens never alters your source code automatically.
             </p>
             <div className="mt-3 overflow-hidden border border-border-subtle bg-bg-base">
               <div className="border-b border-border-subtle bg-bg-elevated px-3 py-1.5 font-mono text-[10px] uppercase tracking-wider text-text-muted">
@@ -405,7 +405,7 @@ export function DocumentationPage({ onBackToAnalyzer }: DocumentationPageProps) 
               </li>
               <li>
                 <strong className="font-medium text-text-primary">No backend persistence or full-code logging:</strong>{" "}
-                The CodeLens server does not store submitted code in a database or log complete source code. Recent Analyses and Settings are stored locally in your browser&apos;s <code className="font-mono text-text-primary">localStorage</code>.
+                The FaizanLens server does not store submitted code in a database or log complete source code. Recent Analyses and Settings are stored locally in your browser&apos;s <code className="font-mono text-text-primary">localStorage</code>.
               </li>
               <li>
                 <strong className="font-medium text-text-primary">Safe rendering:</strong>{" "}
@@ -429,7 +429,7 @@ export function DocumentationPage({ onBackToAnalyzer }: DocumentationPageProps) 
                 Always review and verify suggested fixes before applying them to production systems.
               </li>
               <li>
-                CodeLens is an engineering assistant—not a replacement for unit/integration tests, compilers, static analyzers, or formal security audits.
+                FaizanLens is an engineering assistant—not a replacement for unit/integration tests, compilers, static analyzers, or formal security audits.
               </li>
             </ul>
           </section>

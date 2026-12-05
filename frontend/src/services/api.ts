@@ -153,7 +153,7 @@ export async function requestCodeAnalysis(
       return {
         ok: false,
         error:
-          "Unable to connect to the CodeLens backend. Ensure the API server is running and retry.",
+          "Unable to connect to the FaizanLens backend. Ensure the API server is running and retry.",
         retryable: true,
         latencyMs,
       };

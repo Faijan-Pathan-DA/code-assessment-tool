@@ -10,7 +10,7 @@ interface BootSequenceProps {
 }
 
 const BOOT_LINES = [
-  "CODELENS SYSTEM INITIALIZING",
+  "FAIZANLENS SYSTEM INITIALIZING",
   "EDITOR ENGINE ........ READY",
   "ANALYSIS CORE ........ READY",
   "SECURITY MODULE ...... READY",
@@ -81,7 +81,7 @@ export function BootSequence({ motionMode, onComplete }: BootSequenceProps) {
     <motion.div
       role="dialog"
       aria-modal="true"
-      aria-label="CodeLens boot sequence"
+      aria-label="FaizanLens boot sequence"
       initial={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: motionMode === "full" ? 0.25 : 0.1 }}
@@ -93,7 +93,7 @@ export function BootSequence({ motionMode, onComplete }: BootSequenceProps) {
           <div className="flex items-center gap-2.5">
             <span className="inline-block h-2.5 w-2.5 bg-accent" aria-hidden="true" />
             <span className="font-display text-sm font-bold tracking-[0.18em] text-text-primary">
-              CODELENS
+              FAIZANLENS
             </span>
           </div>
           <span className="font-mono text-[10px] tracking-[0.16em] text-text-muted">

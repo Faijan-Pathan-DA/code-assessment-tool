@@ -1,5 +1,6 @@
 {
-  "name": "frontend",
+  "name": "faizanlens-frontend",
+  "description": "FaizanLens — AI-powered code assessment and improvement workstation.",
   "private": true,
   "version": "0.0.0",
   "type": "module",

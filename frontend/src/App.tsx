@@ -354,8 +354,8 @@ export default function App() {
       language,
       analysis: analysisResult,
     });
-    const baseName = fileName.replace(/\.[^.]+$/, "") || "codelens";
-    downloadTextFile(`${baseName}-codelens-report.md`, markdown);
+    const baseName = fileName.replace(/\.[^.]+$/, "") || "faizanlens";
+    downloadTextFile(`${baseName}-faizanlens-report.md`, markdown);
   }, [analysisResult, fileName, language]);
 
   const handleOpenRecentAnalysis = (entry: RecentAnalysisEntry) => {
