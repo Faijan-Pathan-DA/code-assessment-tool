@@ -1,122 +1,185 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { useState } from "react";
+import { AlertCircle, Info } from "lucide-react";
+import { AnalysisPanel } from "./components/analysis/AnalysisPanel";
+import { CodeEditor } from "./components/editor/CodeEditor";
+import { Header } from "./components/layout/Header";
+import { Sidebar } from "./components/layout/Sidebar";
+import {
+  ALLOWED_FILE_EXTENSIONS,
+  PYTHON_SAMPLE_CODE,
+  PYTHON_SAMPLE_FILENAME,
+  getLanguageOption,
+  resolveLanguageFromFilename,
+  type NavSectionId,
+  type SupportedLanguageId,
+} from "./types/editor";
 
-function App() {
-  const [count, setCount] = useState(0)
+const MAX_LOCAL_FILE_BYTES = 512 * 1024; // 512 KB local editor guard
+
+const NAV_NOTICES: Record<Exclude<NavSectionId, "new-analysis">, string> = {
+  "recent-analyses":
+    "Recent Analyses will appear here once the analysis history backend is connected.",
+  documentation:
+    "Documentation will be available in a future phase.",
+  settings:
+    "Analysis and editor preferences will be configurable in a future phase.",
+};
+
+export default function App() {
+  const [activeNav, setActiveNav] = useState<NavSectionId>("new-analysis");
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const [language, setLanguage] = useState<SupportedLanguageId>("python");
+  const [monacoLanguage, setMonacoLanguage] = useState<string>("python");
+  const [fileName, setFileName] = useState<string>(
+    getLanguageOption("python").defaultFileName,
+  );
+  const [code, setCode] = useState<string>("");
+
+  const [fileError, setFileError] = useState<string | null>(null);
+  const [analyzeNotice, setAnalyzeNotice] = useState<string | null>(null);
+
+  const activeLanguageOption = getLanguageOption(language);
+
+  const handleLanguageChange = (nextLanguage: SupportedLanguageId) => {
+    const option = getLanguageOption(nextLanguage);
+    setLanguage(nextLanguage);
+    setMonacoLanguage(option.monacoLanguage);
+    setFileName(option.defaultFileName);
+    setFileError(null);
+  };
+
+  const handleFileSelected = async (file: File) => {
+    setFileError(null);
+    const resolved = resolveLanguageFromFilename(file.name);
+
+    if (!resolved) {
+      setFileError(
+        `Unsupported file "${file.name}". Supported extensions: ${ALLOWED_FILE_EXTENSIONS.join(", ")}.`,
+      );
+      return;
+    }
+
+    if (file.size > MAX_LOCAL_FILE_BYTES) {
+      setFileError(
+        `File "${file.name}" exceeds the 512 KB local editor limit.`,
+      );
+      return;
+    }
+
+    try {
+      const content = await file.text();
+      setLanguage(resolved.languageId);
+      setMonacoLanguage(resolved.monacoLanguage);
+      setFileName(file.name);
+      setCode(content);
+      setActiveNav("new-analysis");
+    } catch {
+      setFileError(`Unable to read "${file.name}". Please check file permissions.`);
+    }
+  };
+
+  const handleClearCode = () => {
+    setCode("");
+    setFileName(activeLanguageOption.defaultFileName);
+    setMonacoLanguage(activeLanguageOption.monacoLanguage);
+    setFileError(null);
+  };
+
+  const handleLoadExample = () => {
+    setLanguage("python");
+    setMonacoLanguage("python");
+    setFileName(PYTHON_SAMPLE_FILENAME);
+    setCode(PYTHON_SAMPLE_CODE);
+    setFileError(null);
+    setActiveNav("new-analysis");
+  };
+
+  const handleAnalyzeClick = () => {
+    setAnalyzeNotice(
+      "Code analysis will be available once the analysis engine is connected.",
+    );
+  };
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
+    <div className="flex min-h-screen w-full overflow-x-hidden bg-bg-main text-ink-primary lg:h-screen lg:overflow-hidden">
+      <Sidebar
+        activeNav={activeNav}
+        onSelectNav={setActiveNav}
+        mobileOpen={mobileMenuOpen}
+        onCloseMobile={() => setMobileMenuOpen(false)}
+      />
 
-      <div className="ticks"></div>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <Header
+          language={language}
+          onLanguageChange={handleLanguageChange}
+          onFileSelected={(file) => void handleFileSelected(file)}
+          onClearCode={handleClearCode}
+          hasCode={code.length > 0}
+          onOpenMobileMenu={() => setMobileMenuOpen(true)}
+        />
 
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
+        {/* Contextual non-deceptive notice for unimplemented nav items or file upload errors */}
+        {(activeNav !== "new-analysis" || fileError) && (
+          <div className="space-y-2 border-b border-border bg-surface px-4 py-2.5 lg:px-5">
+            {activeNav !== "new-analysis" && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-[4px] border border-border bg-surface-subtle px-3 py-2 text-xs text-ink-primary">
+                <span className="flex items-center gap-2">
+                  <Info className="h-3.5 w-3.5 shrink-0 text-accent" />
+                  <span>{NAV_NOTICES[activeNav]}</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setActiveNav("new-analysis")}
+                  className="cursor-pointer font-medium text-accent hover:text-accent-hover"
                 >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
+                  Return to New Analysis
+                </button>
+              </div>
+            )}
 
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+            {fileError && (
+              <div
+                role="alert"
+                className="flex items-center justify-between gap-2 rounded-[4px] border border-semantic-error/35 bg-[#FDF3F3] px-3 py-2 text-xs text-semantic-error"
+              >
+                <span className="flex items-center gap-2">
+                  <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                  <span>{fileError}</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setFileError(null)}
+                  className="cursor-pointer font-medium underline"
+                >
+                  Dismiss
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Main Workspace: Editor + Right Analysis Panel */}
+        <main className="flex min-h-0 flex-1 flex-col lg:flex-row">
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col p-3.5 lg:p-4">
+            <CodeEditor
+              code={code}
+              fileName={fileName}
+              languageLabel={activeLanguageOption.label}
+              monacoLanguage={monacoLanguage}
+              onChange={setCode}
+              onLoadExample={handleLoadExample}
+            />
+          </div>
+
+          <AnalysisPanel
+            hasCode={code.length > 0}
+            analyzeNotice={analyzeNotice}
+            onAnalyzeClick={handleAnalyzeClick}
+          />
+        </main>
+      </div>
+    </div>
+  );
 }
-
-export default App
