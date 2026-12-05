@@ -35,7 +35,11 @@ def get_settings() -> Settings:
         "CORS_ORIGINS",
         "http://localhost:5173,http://127.0.0.1:5173",
     )
-    origins = [origin.strip() for origin in raw_origins.split(",") if origin.strip()]
+    origins = [
+        origin.strip().rstrip("/")
+        for origin in raw_origins.split(",")
+        if origin.strip()
+    ]
 
     raw_timeout = os.getenv("GEMINI_TIMEOUT_S", "20").strip()
     try:
@@ -61,7 +65,7 @@ def get_settings() -> Settings:
         allowed_origins=origins,
         max_code_bytes=100 * 1024,  # 100 KB
         gemini_api_key=os.getenv("GEMINI_API_KEY", "").strip(),
-        gemini_model=os.getenv("GEMINI_MODEL", "gemini-3.8-flash").strip() or "gemini-3.8-flash",
+        gemini_model=os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip() or "gemini-3.5-flash-lite",
         gemini_fallback_model=os.getenv("GEMINI_FALLBACK_MODEL", "").strip(),
         gemini_thinking_level=thinking_level,
         gemini_max_output_tokens=max_output_tokens,

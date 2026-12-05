@@ -72,13 +72,33 @@ def _mock_client_sequence(outcomes: list[object], captured: dict | None = None):
 
 def test_health_endpoint() -> None:
     with TestClient(app) as client:
-        res = client.get("/api/health")
-    assert res.status_code == 200
-    body = res.json()
-    assert body["status"] == "healthy"
-    assert body["application"] == "CodeLens"
-    assert isinstance(body["model"], str) and len(body["model"]) > 0
-    assert isinstance(body["version"], str) and len(body["version"]) > 0
+        res_api = client.get("/api/health")
+        res_root = client.get("/health")
+    for res in (res_api, res_root):
+        assert res.status_code == 200
+        body = res.json()
+        assert body["status"] == "healthy"
+        assert body["application"] == "CodeLens"
+        assert isinstance(body["model"], str) and len(body["model"]) > 0
+        assert isinstance(body["version"], str) and len(body["version"]) > 0
+
+
+def test_cors_origins_normalizes_trailing_slashes() -> None:
+    from app.core.config import get_settings
+
+    get_settings.cache_clear()
+    try:
+        with patch.dict(
+            "os.environ",
+            {"CORS_ORIGINS": "https://codelens.example.com/, http://localhost:5173/"},
+        ):
+            settings = get_settings()
+            assert settings.allowed_origins == [
+                "https://codelens.example.com",
+                "http://localhost:5173",
+            ]
+    finally:
+        get_settings.cache_clear()
 
 
 def test_valid_python_code_analysis_and_low_thinking_config() -> None:

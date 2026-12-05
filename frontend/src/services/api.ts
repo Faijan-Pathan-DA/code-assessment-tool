@@ -33,8 +33,9 @@ interface ApiErrorResponse {
   detail?: string;
 }
 
+const rawEnvApiUrl = import.meta.env.VITE_API_URL?.trim();
 const API_BASE_URL = (
-  import.meta.env.VITE_API_URL || "http://localhost:8000"
+  rawEnvApiUrl || (import.meta.env.DEV ? "http://localhost:8000" : "")
 ).replace(/\/$/, "");
 
 // Aligned with backend GEMINI_TIMEOUT_S (20s) * 2 max attempts + 1s backoff + overhead
@@ -52,6 +53,15 @@ export async function checkBackendHealth(
   onWaking?: () => void,
   slowThresholdMs = 3000,
 ): Promise<HealthTelemetry> {
+  if (!API_BASE_URL) {
+    return {
+      status: "offline",
+      model: null,
+      version: null,
+      latencyMs: null,
+    };
+  }
+
   const startedAt = performance.now();
   const slowTimer = window.setTimeout(() => {
     onWaking?.();
@@ -94,6 +104,16 @@ export async function checkBackendHealth(
 export async function requestCodeAnalysis(
   payload: AnalyzeRequestPayload,
 ): Promise<AnalyzeOutcome> {
+  if (!API_BASE_URL) {
+    return {
+      ok: false,
+      error:
+        "Backend API URL (VITE_API_URL) is not configured for this deployment.",
+      retryable: false,
+      latencyMs: 0,
+    };
+  }
+
   const startedAt = performance.now();
 
   try {

@@ -34,7 +34,7 @@ def create_app() -> FastAPI:
     application.add_middleware(
         CORSMiddleware,
         allow_origins=settings.allowed_origins,
-        allow_credentials=True,
+        allow_credentials="*" not in settings.allowed_origins,
         allow_methods=["*"],
         allow_headers=["*"],
     )
@@ -71,6 +71,7 @@ def create_app() -> FastAPI:
             content={"detail": "An unexpected internal server error occurred."},
         )
 
+    @application.get("/health", response_model=HealthResponse)
     @application.get("/api/health", response_model=HealthResponse)
     def health_check() -> HealthResponse:
         """Return service health status and active model telemetry for CodeLens."""

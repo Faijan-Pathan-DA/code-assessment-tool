@@ -57,6 +57,8 @@ cd backend
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
+# Or install with test dependencies:
+pip install -r requirements-dev.txt
 Copy-Item .env.example .env
 ```
 
